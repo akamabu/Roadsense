@@ -1,0 +1,37 @@
+# Bảng ánh xạ nhãn nhận diện CV (YOLO/ONNX) sang mã biển QCVN 41:2024 và `kind` của RoadSense.
+# Chỉ sử dụng nguồn huấn luyện có giấy phép tương thích MIT/thương mại mở:
+#   - star092304/Traffic-sign-detection-VietNam (CC-BY-4.0)
+#   - NghiMe/vietspeedyolo (MIT)
+# CẤM dùng dataset CC-BY-NC (ví dụ Zalo AI 2025) hoặc dữ liệu không rõ giấy phép.
+
+meta:
+  version: "1.0.0"
+  qcvn_reference: "spec/qcvn41-codes.yaml"
+  allowed_datasets:
+    - name: "star092304/Traffic-sign-detection-VietNam"
+      license: "CC-BY-4.0"
+    - name: "NghiMe/vietspeedyolo"
+      license: "MIT"
+
+classes:
+  - { class_id: 0,  label: "P.127_40",  kind: speed_limit,         qcvn_code: "P.127",  value: 40,  unit: "km/h", ends_at: next_intersection }
+  - { class_id: 1,  label: "P.127_50",  kind: speed_limit,         qcvn_code: "P.127",  value: 50,  unit: "km/h", ends_at: next_intersection }
+  - { class_id: 2,  label: "P.127_60",  kind: speed_limit,         qcvn_code: "P.127",  value: 60,  unit: "km/h", ends_at: next_intersection }
+  - { class_id: 3,  label: "P.127_70",  kind: speed_limit,         qcvn_code: "P.127",  value: 70,  unit: "km/h", ends_at: next_intersection }
+  - { class_id: 4,  label: "P.127_80",  kind: speed_limit,         qcvn_code: "P.127",  value: 80,  unit: "km/h", ends_at: next_intersection }
+  - { class_id: 5,  label: "P.127_90",  kind: speed_limit,         qcvn_code: "P.127",  value: 90,  unit: "km/h", ends_at: next_intersection }
+  - { class_id: 6,  label: "P.127_100", kind: speed_limit,         qcvn_code: "P.127",  value: 100, unit: "km/h", ends_at: next_intersection }
+  - { class_id: 7,  label: "P.127_120", kind: speed_limit,         qcvn_code: "P.127",  value: 120, unit: "km/h", ends_at: next_intersection }
+  - { class_id: 8,  label: "DP.134",    kind: speed_limit_end,     qcvn_code: "DP.134", value: null, unit: null,  ends_at: none }
+  - { class_id: 9,  label: "DP.135",    kind: restriction_end_all, qcvn_code: "DP.135", value: null, unit: null,  ends_at: none }
+  - { class_id: 10, label: "R.420",     kind: urban_start,         qcvn_code: "R.420",  value: null, unit: null,  ends_at: end_sign }
+  - { class_id: 11, label: "R.421",     kind: urban_end,           qcvn_code: "R.421",  value: null, unit: null,  ends_at: none }
+  - { class_id: 12, label: "P.125",     kind: no_overtaking,       qcvn_code: "P.125",  value: null, unit: null,  ends_at: next_intersection }
+  - { class_id: 13, label: "P.126",     kind: no_overtaking,       qcvn_code: "P.126",  value: null, unit: null,  ends_at: next_intersection }
+  - { class_id: 14, label: "DP.133",    kind: no_overtaking_end,   qcvn_code: "DP.133", value: null, unit: null,  ends_at: none }
+  - { class_id: 15, label: "P.123a",    kind: no_turn,             qcvn_code: "P.123a", value: null, unit: null,  ends_at: none }
+  - { class_id: 16, label: "P.123b",    kind: no_turn,             qcvn_code: "P.123b", value: null, unit: null,  ends_at: none }
+  - { class_id: 17, label: "P.124a",    kind: no_u_turn,           qcvn_code: "P.124a", value: null, unit: null,  ends_at: none }
+  - { class_id: 18, label: "P.115",     kind: weight_limit,        qcvn_code: "P.115",  value: null, unit: "t",   ends_at: none }
+  - { class_id: 19, label: "I.431",     kind: rest_area,           qcvn_code: "I.431",  value: null, unit: null,  ends_at: none }
+  - { class_id: 20, label: "IE.472a",   kind: toll,                qcvn_code: "IE.472a", value: null, unit: null,  ends_at: none }

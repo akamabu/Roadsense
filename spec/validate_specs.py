@@ -18,6 +18,8 @@ SIGN_SCHEMA_PATH = SPEC_DIR / "sign-feature.schema.json"
 WATCH_SCHEMA_PATH = SPEC_DIR / "watch-payload.schema.json"
 QCVN_YAML_PATH = SPEC_DIR / "qcvn41-codes.yaml"
 TT38_YAML_PATH = SPEC_DIR / "speed-rules-tt38-2024.yaml"
+PROVINCES_YAML_PATH = SPEC_DIR / "provinces-vn-34.yaml"
+MAP_STYLE_PATH = SPEC_DIR / "map-style-vn.json"
 
 WATCH_TARGET_BYTES = 256
 WATCH_HARD_LIMIT_BYTES = 1024
@@ -122,6 +124,25 @@ def main() -> int:
         if cls_name not in tt38.get("rural", {}):
             all_errors.append(f"speed-rules-tt38-2024.yaml: thiếu nhóm {cls_name} trong rural")
 
+    # 4. Kiểm tra danh mục 34 tỉnh/thành Việt Nam
+    provs_doc = yaml.safe_load(PROVINCES_YAML_PATH.read_text(encoding="utf-8"))
+    provs_list = provs_doc.get("provinces", [])
+    iso_codes = [p.get("iso") for p in provs_list]
+    if len(provs_list) != 34 or len(set(iso_codes)) != 34:
+        all_errors.append(f"provinces-vn-34.yaml: phải có đúng 34 mã tỉnh duy nhất (hiện có {len(provs_list)})")
+    for p in provs_list:
+        if not str(p.get("iso", "")).startswith("VN-"):
+            all_errors.append(f"provinces-vn-34.yaml: mã tỉnh không hợp lệ {p.get('iso')}")
+
+    # 5. Kiểm tra MapLibre style nền Việt Nam (ODbL + nhãn chủ quyền)
+    map_style = load_json(MAP_STYLE_PATH)
+    if map_style.get("version") != 8:
+        all_errors.append("map-style-vn.json: version phải bằng 8 (MapLibre GL Style v8)")
+    style_text = MAP_STYLE_PATH.read_text(encoding="utf-8")
+    for required_token in ("© OpenStreetMap contributors", "Quần đảo Hoàng Sa", "Quần đảo Trường Sa", "Biển Đông"):
+        if required_token not in style_text:
+            all_errors.append(f"map-style-vn.json: thiếu chuỗi bắt buộc '{required_token}'")
+
     if all_errors:
         print("VALIDATION FAILED:", file=sys.stderr)
         for e in all_errors:
@@ -131,7 +152,7 @@ def main() -> int:
     print(
         f"VALIDATION PASSED: {len(valid_files)} valid ({len(seen_sign_kinds)}/{len(expected_kinds)} sign kinds, "
         f"max watch payload = {max_watch_bytes} B < {WATCH_TARGET_BYTES} B), "
-        f"{len(invalid_files)} invalid rejected, QCVN & TT38 YAML consistent."
+        f"{len(invalid_files)} invalid rejected, QCVN & TT38 YAML, 34 provinces & VN map style consistent."
     )
     return 0
 

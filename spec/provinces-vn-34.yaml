@@ -1,0 +1,175 @@
+meta:
+  standard: ISO3166-2 Vietnam (34 tỉnh/thành sau 01/07/2025)
+  source: OpenStreetMap admin_level=4 (boundary=administrative)
+  count: 34
+provinces:
+- iso: VN-01
+  name: Tỉnh Lai Châu
+  name_en: Lai Châu Province
+  slug: tinh-lai-chau
+  relation_id: 1903322
+- iso: VN-02
+  name: Tỉnh Lào Cai
+  name_en: Lào Cai Province
+  slug: tinh-lao-cai
+  relation_id: 1903400
+- iso: VN-04
+  name: Tỉnh Cao Bằng
+  name_en: Cao Bằng Province
+  slug: tinh-cao-bang
+  relation_id: 1844412
+- iso: VN-05
+  name: Tỉnh Sơn La
+  name_en: Sơn La Province
+  slug: tinh-son-la
+  relation_id: 1903291
+- iso: VN-07
+  name: Tỉnh Tuyên Quang
+  name_en: Tuyên Quang Province
+  slug: tinh-tuyen-quang
+  relation_id: 1903418
+- iso: VN-09
+  name: Tỉnh Lạng Sơn
+  name_en: Lạng Sơn Province
+  slug: tinh-lang-son
+  relation_id: 5522596
+- iso: VN-13
+  name: Thành phố Quảng Ninh
+  name_en: Quang Ninh City
+  slug: thanh-pho-quang-ninh
+  relation_id: 1902947
+- iso: VN-18
+  name: Tỉnh Ninh Bình
+  name_en: Ninh Bình Province
+  slug: tinh-ninh-binh
+  relation_id: 1900963
+- iso: VN-21
+  name: Tỉnh Thanh Hóa
+  name_en: Thanh Hóa Province
+  slug: tinh-thanh-hoa
+  relation_id: 1898590
+- iso: VN-22
+  name: Tỉnh Nghệ An
+  name_en: Nghệ An Province
+  slug: tinh-nghe-an
+  relation_id: 1898509
+- iso: VN-23
+  name: Tỉnh Hà Tĩnh
+  name_en: Hà Tĩnh Province
+  slug: tinh-ha-tinh
+  relation_id: 1898458
+- iso: VN-25
+  name: Tỉnh Quảng Trị
+  name_en: Quảng Trị Province
+  slug: tinh-quang-tri
+  relation_id: 1895630
+- iso: VN-26
+  name: Thành phố Huế
+  name_en: Huế
+  slug: thanh-pho-hue
+  relation_id: 1891483
+- iso: VN-29
+  name: Tỉnh Quảng Ngãi
+  name_en: Quảng Ngãi Province
+  slug: tinh-quang-ngai
+  relation_id: 1890793
+- iso: VN-30
+  name: Tỉnh Gia Lai
+  name_en: Gia Lai Province
+  slug: tinh-gia-lai
+  relation_id: 1884018
+- iso: VN-33
+  name: Tỉnh Đắk Lắk
+  name_en: Đắk Lắk Province
+  slug: tinh-dak-lak
+  relation_id: 1884034
+- iso: VN-34
+  name: Tỉnh Khánh Hòa
+  name_en: Khánh Hòa Province
+  slug: tinh-khanh-hoa
+  relation_id: 1887959
+- iso: VN-35
+  name: Tỉnh Lâm Đồng
+  name_en: Lâm Đồng Province
+  slug: tinh-lam-dong
+  relation_id: 1885367
+- iso: VN-37
+  name: Tỉnh Tây Ninh
+  name_en: Tây Ninh Province
+  slug: tinh-tay-ninh
+  relation_id: 1898961
+- iso: VN-39
+  name: Thành phố Đồng Nai
+  name_en: Đồng Nai
+  slug: thanh-pho-dong-nai
+  relation_id: 1904421
+- iso: VN-44
+  name: Tỉnh An Giang
+  name_en: An Giang Province
+  slug: tinh-an-giang
+  relation_id: 1875748
+- iso: VN-45
+  name: Tỉnh Đồng Tháp
+  name_en: Đồng Tháp Province
+  slug: tinh-dong-thap
+  relation_id: 1875866
+- iso: VN-49
+  name: Tỉnh Vĩnh Long
+  name_en: Vĩnh Long Province
+  slug: tinh-vinh-long
+  relation_id: 1875887
+- iso: VN-56
+  name: Thành phố Bắc Ninh
+  name_en: Bắc Ninh City
+  slug: thanh-pho-bac-ninh
+  relation_id: 1902690
+- iso: VN-59
+  name: Tỉnh Cà Mau
+  name_en: Cà Mau Province
+  slug: tinh-ca-mau
+  relation_id: 1873490
+- iso: VN-66
+  name: Tỉnh Hưng Yên
+  name_en: Hưng Yên Province
+  slug: tinh-hung-yen
+  relation_id: 1901032
+- iso: VN-68
+  name: Tỉnh Phú Thọ
+  name_en: Phú Thọ Province
+  slug: tinh-phu-tho
+  relation_id: 1902930
+- iso: VN-69
+  name: Tỉnh Thái Nguyên
+  name_en: Thái Nguyên Province
+  slug: tinh-thai-nguyen
+  relation_id: 1902967
+- iso: VN-71
+  name: Tỉnh Điện Biên
+  name_en: Điện Biên Province
+  slug: tinh-dien-bien
+  relation_id: 1903340
+- iso: VN-CT
+  name: Thành phố Cần Thơ
+  name_en: Cần Thơ
+  slug: thanh-pho-can-tho
+  relation_id: 1874283
+- iso: VN-DN
+  name: Thành phố Đà Nẵng
+  name_en: Đà Nẵng
+  slug: thanh-pho-da-nang
+  relation_id: 1891418
+- iso: VN-HN
+  name: Thành phố Hà Nội
+  name_en: Hà Nội
+  slug: thanh-pho-ha-noi
+  relation_id: 1903516
+- iso: VN-HP
+  name: Thành phố Hải Phòng
+  name_en: Hải Phòng
+  slug: thanh-pho-hai-phong
+  relation_id: 1902682
+- iso: VN-SG
+  name: Thành phố Hồ Chí Minh
+  name_en: Ho Chi Minh City
+  slug: thanh-pho-ho-chi-minh
+  relation_id: 1973756
