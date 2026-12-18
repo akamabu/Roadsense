@@ -23,6 +23,10 @@ struct Cli {
     vehicle: String,
     #[arg(long, default_value_t = false, help = "Bắt đầu hành trình trong khu đông dân cư")]
     in_urban: bool,
+    #[arg(long, help = "Làn đường đang chạy (1..=8) để kiểm tra biển phụ theo làn")]
+    lane: Option<u8>,
+    #[arg(long, default_value_t = false, help = "Bật chế độ mặt đường trơn/mưa (+30% cự ly an toàn)")]
+    wet_road: bool,
     #[arg(long, default_value_t = 0.0, help = "Hệ số tốc độ phát (0 = tức thì, 1 = thời gian thực, 10 = 10x)")]
     speed_factor: f64,
     #[arg(long, help = "Tệp expected.json để kiểm tra golden test")]
@@ -71,6 +75,12 @@ struct GoldenSpec {
     vehicle: Option<String>,
     #[serde(default)]
     in_urban: Option<bool>,
+    #[serde(default)]
+    lane: Option<u8>,
+    #[serde(default)]
+    wet_road: Option<bool>,
+    #[serde(default)]
+    expect_avg_zone_seen: Option<bool>,
     events: Vec<ExpectedEvent>,
     #[serde(default)]
     forbidden_sign_ids: Vec<String>,
@@ -85,6 +95,7 @@ struct ReplaySummary {
     fix_count: usize,
     event_count: usize,
     degraded_steps: usize,
+    saw_avg_zone: bool,
     max_watch_payload_bytes: usize,
     avg_latency_us: f64,
     p95_latency_us: f64,
@@ -282,6 +293,10 @@ fn verify_golden(
         }
     }
 
+    if spec.expect_avg_zone_seen == Some(true) && !summary.saw_avg_zone {
+        errs.push("Kỳ vọng có trạng thái average_speed_zone trong quá trình replay nhưng không thấy".into());
+    }
+
     // Kiểm tra từng sự kiện kỳ vọng xuất hiện theo đúng thứ tự
     let mut search_from = 0usize;
     for exp in &spec.events {
@@ -369,6 +384,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .as_ref()
         .and_then(|g| g.in_urban)
         .unwrap_or(cli.in_urban);
+    let lane = golden_spec.as_ref().and_then(|g| g.lane).or(cli.lane);
+    let wet_road = golden_spec
+        .as_ref()
+        .and_then(|g| g.wet_road)
+        .unwrap_or(cli.wet_road);
 
     let rules = SpeedRules::embedded()?;
     let network = RoadNetwork::from_geojson_files(&cli.roads, &cli.signs)?;
@@ -382,10 +402,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         AlertConfig::default(),
         initial_urban,
     );
+    engine.set_lane(lane);
+    engine.set_wet_road(wet_road);
 
     let mut recorded_events = Vec::new();
     let mut latencies_us = Vec::with_capacity(fixes.len());
     let mut degraded_steps = 0usize;
+    let mut saw_avg_zone = false;
     let mut max_payload_bytes = 0usize;
     let mut prev_ts: Option<i64> = None;
     let mut last_state = None;
@@ -409,6 +432,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         if step.state.gps_degraded {
             degraded_steps += 1;
+        }
+        if step.state.average_speed_zone.is_some() {
+            saw_avg_zone = true;
         }
         let payload_len = step.alert.watch_payload.to_minified_json()?.len();
         max_payload_bytes = max_payload_bytes.max(payload_len);
@@ -444,6 +470,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         fix_count: fixes.len(),
         event_count: recorded_events.len(),
         degraded_steps,
+        saw_avg_zone,
         max_watch_payload_bytes: max_payload_bytes,
         avg_latency_us,
         p95_latency_us,

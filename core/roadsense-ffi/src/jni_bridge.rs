@@ -220,6 +220,92 @@ pub extern "system" fn Java_dev_roadsense_android_core_RoadSenseNativeBridge_nat
 }
 
 #[no_mangle]
+pub extern "system" fn Java_dev_roadsense_android_core_RoadSenseNativeBridge_nativeSetLane(
+    mut env: JNIEnv,
+    _class: JClass,
+    handle_ptr: jlong,
+    lane: jint,
+) -> jboolean {
+    let res = catch_unwind(AssertUnwindSafe(|| {
+        if handle_ptr == 0 {
+            return Err("Handle native đã đóng hoặc bằng 0".to_string());
+        }
+        let parsed = if lane <= 0 {
+            None
+        } else if lane <= 8 {
+            Some(lane as u8)
+        } else {
+            return Err("Làn xe phải nằm trong khoảng 1..=8".to_string());
+        };
+        let handle = unsafe { &*(handle_ptr as *const RoadSenseHandle) };
+        let mut guard = handle
+            .engine
+            .lock()
+            .map_err(|_| "Mutex RoadSenseEngine bị poisoned".to_string())?;
+        guard.set_lane(parsed);
+        Ok(JNI_TRUE)
+    }));
+
+    match res {
+        Ok(Ok(flag)) => flag,
+        Ok(Err(msg)) => {
+            throw_illegal_arg(&mut env, &msg);
+            JNI_FALSE
+        }
+        Err(_) => {
+            throw_runtime(&mut env, "Panic nội bộ trong nativeSetLane");
+            JNI_FALSE
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_dev_roadsense_android_core_RoadSenseNativeBridge_nativeSetWetRoad(
+    mut env: JNIEnv,
+    _class: JClass,
+    handle_ptr: jlong,
+    wet_road: jboolean,
+) -> jboolean {
+    let res = catch_unwind(AssertUnwindSafe(|| {
+        if handle_ptr == 0 {
+            return Err("Handle native đã đóng hoặc bằng 0".to_string());
+        }
+        let handle = unsafe { &*(handle_ptr as *const RoadSenseHandle) };
+        let mut guard = handle
+            .engine
+            .lock()
+            .map_err(|_| "Mutex RoadSenseEngine bị poisoned".to_string())?;
+        guard.set_wet_road(wet_road == JNI_TRUE);
+        Ok(JNI_TRUE)
+    }));
+
+    match res {
+        Ok(Ok(flag)) => flag,
+        Ok(Err(msg)) => {
+            throw_illegal_arg(&mut env, &msg);
+            JNI_FALSE
+        }
+        Err(_) => {
+            throw_runtime(&mut env, "Panic nội bộ trong nativeSetWetRoad");
+            JNI_FALSE
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_dev_roadsense_android_core_RoadSenseNativeBridge_nativeSafeDistanceM(
+    _env: JNIEnv,
+    _class: JClass,
+    speed_kmh: jint,
+    wet_road: jboolean,
+) -> jint {
+    if speed_kmh < 0 || speed_kmh > u16::MAX as i32 {
+        return -1;
+    }
+    crate::roadsense_safe_distance_m(speed_kmh as u16, wet_road == JNI_TRUE) as jint
+}
+
+#[no_mangle]
 pub extern "system" fn Java_dev_roadsense_android_core_RoadSenseNativeBridge_nativeDestroy(
     _env: JNIEnv,
     _class: JClass,

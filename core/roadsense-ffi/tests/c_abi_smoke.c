@@ -59,9 +59,16 @@ int main(void) {
     assert(saw_limit_100 == 1);
     assert(saw_overspeed_lvl3 == 1);
 
-    /* Đổi sang xe tải nặng */
+    /* Đổi sang xe tải nặng, làn xe, đường trơn và kiểm tra Điều 11 */
     assert(roadsense_engine_set_vehicle(handle, "heavy") == 0);
     assert(roadsense_engine_set_vehicle(handle, "unknown") == -1);
+    assert(roadsense_engine_set_lane(handle, 1) == 0);
+    assert(roadsense_engine_set_lane(handle, 0) == 0);
+    assert(roadsense_engine_set_lane(handle, 9) == -1);
+    assert(roadsense_engine_set_wet_road(handle, true) == 0);
+    assert(roadsense_safe_distance_m(50, false) == -1);
+    assert(roadsense_safe_distance_m(100, false) == 70);
+    assert(roadsense_safe_distance_m(100, true) == 95);
 
     roadsense_engine_free(handle);
     roadsense_engine_free(NULL);

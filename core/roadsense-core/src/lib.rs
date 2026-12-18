@@ -8,15 +8,16 @@ pub mod geo;
 pub mod map_matcher;
 pub mod model;
 pub mod speed_rules;
+pub mod time_window;
 
-pub use alert_engine::{AlertConfig, AlertEngine, AlertOutput};
+pub use alert_engine::{AlertConfig, AlertEngine, AlertOutput, CoastDownAdvisory};
 pub use map_matcher::{
     load_roads_geojson, load_roads_geojson_str, load_signs_geojson, load_signs_geojson_str,
     MapConfig, MapMatcher, MatchStepOutput, RoadNetwork,
 };
 pub use model::{
-    AlertEvent, AlertLevel, EndsAt, GpsFix, RoadSegment, RoadState, SignFeature, SignKind,
-    UpcomingSign, WatchNextAlert, WatchPayload, WayDirection,
+    AlertEvent, AlertLevel, AverageSpeedZoneState, EndsAt, GpsFix, RoadSegment, RoadState,
+    SignFeature, SignKind, UpcomingSign, WatchNextAlert, WatchPayload, WayDirection,
 };
 pub use speed_rules::{RoadType, SpeedLimit, SpeedRules, VehicleClass};
 
@@ -50,6 +51,14 @@ impl<'a> RoadSenseEngine<'a> {
 
     pub fn set_vehicle(&mut self, vehicle: VehicleClass) {
         self.matcher.set_vehicle(vehicle);
+    }
+
+    pub fn set_lane(&mut self, lane: Option<u8>) {
+        self.matcher.set_lane(lane);
+    }
+
+    pub fn set_wet_road(&mut self, wet_road: bool) {
+        self.matcher.set_wet_road(wet_road);
     }
 
     pub fn process_fix(&mut self, fix: GpsFix) -> StepResult {
@@ -138,6 +147,14 @@ impl OwnedRoadSenseEngine {
 
     pub fn set_vehicle(&mut self, vehicle: VehicleClass) {
         self.matcher.set_vehicle(vehicle);
+    }
+
+    pub fn set_lane(&mut self, lane: Option<u8>) {
+        self.matcher.set_lane(lane);
+    }
+
+    pub fn set_wet_road(&mut self, wet_road: bool) {
+        self.matcher.set_wet_road(wet_road);
     }
 
     pub fn process_fix(&mut self, fix: GpsFix) -> StepResult {

@@ -8,8 +8,8 @@ use serde::Deserialize;
 
 use crate::geo::{angle_diff_deg, haversine_m, polyline_length_m, project_point_on_polyline};
 use crate::model::{
-    EndsAt, GpsFix, RoadSegment, RoadState, SignFeature, SignKind, SignProperties, UpcomingSign,
-    WayDirection,
+    AverageSpeedZoneState, EndsAt, GpsFix, RoadSegment, RoadState, SignFeature, SignKind,
+    SignProperties, UpcomingSign, WayDirection,
 };
 use crate::speed_rules::{RoadType, SpeedRules, VehicleClass};
 
@@ -41,6 +41,16 @@ struct ActiveSignOverride {
 #[derive(Debug, Clone)]
 struct ActiveNoOvertaking {
     ends_at: EndsAt,
+}
+
+#[derive(Debug, Clone)]
+struct ActiveAvgSectionTracker {
+    section_id: String,
+    limit_kmh: u16,
+    total_length_m: f64,
+    entry_timestamp_ms: i64,
+    traveled_m: f64,
+    last_fix_pos: Option<(f64, f64)>,
 }
 
 #[derive(Debug, Clone)]
@@ -328,6 +338,9 @@ where
     no_overtaking: Option<ActiveNoOvertaking>,
     posted_speed: Option<ActiveSignOverride>,
     passed_signs: HashSet<String>,
+    current_lane: Option<u8>,
+    wet_road: bool,
+    active_avg_zone: Option<ActiveAvgSectionTracker>,
 }
 
 impl<N, R> MapMatcher<N, R>
@@ -357,11 +370,22 @@ where
             no_overtaking: None,
             posted_speed: None,
             passed_signs: HashSet::new(),
+            current_lane: None,
+            wet_road: false,
+            active_avg_zone: None,
         }
     }
 
     pub fn set_vehicle(&mut self, vehicle: VehicleClass) {
         self.vehicle = vehicle;
+    }
+
+    pub fn set_lane(&mut self, lane: Option<u8>) {
+        self.current_lane = lane;
+    }
+
+    pub fn set_wet_road(&mut self, wet_road: bool) {
+        self.wet_road = wet_road;
     }
 
     pub fn step(&mut self, fix: GpsFix) -> MatchStepOutput {
@@ -382,19 +406,41 @@ where
             // giữ nguyên đoạn đường và giới hạn hiện tại, không nhảy sang đường trên mặt đất.
             let r_idx = prev_road_idx.unwrap();
             let dt_s = (time_gap_ms.max(0) as f64) / 1000.0;
-            let spd_mps = (if fix.speed_kmh > 0.5 { fix.speed_kmh } else { self.last_speed_kmh }) / 3.6;
+            let spd_kmh_est = if fix.speed_kmh > 0.5 {
+                fix.speed_kmh
+            } else {
+                self.last_speed_kmh
+            };
+            let spd_mps = spd_kmh_est / 3.6;
             let total_length_m = self.network.borrow().road_meta[r_idx].total_length_m;
             if self.travel_forward {
                 self.last_along_m = (self.last_along_m + spd_mps * dt_s).min(total_length_m);
             } else {
                 self.last_along_m = (self.last_along_m - spd_mps * dt_s).max(0.0);
             }
+            if let Some(ref mut zone) = self.active_avg_zone {
+                zone.traveled_m += spd_mps * dt_s;
+                zone.last_fix_pos = None;
+            }
+            if self
+                .active_avg_zone
+                .as_ref()
+                .map(|z| z.traveled_m > z.total_length_m + 200.0)
+                .unwrap_or(false)
+            {
+                self.active_avg_zone = None;
+            }
             self.last_timestamp_ms = Some(fix.timestamp_ms);
             if fix.speed_kmh > 0.5 {
                 self.last_speed_kmh = fix.speed_kmh;
             }
-            let upcoming = self.collect_upcoming(r_idx, self.last_along_m, self.travel_forward);
-            let state = self.build_state(Some(r_idx), true);
+            let upcoming = self.collect_upcoming(
+                r_idx,
+                self.last_along_m,
+                self.travel_forward,
+                fix.timestamp_ms,
+            );
+            let state = self.build_state(Some(r_idx), true, spd_kmh_est, fix.timestamp_ms);
             return MatchStepOutput {
                 state,
                 upcoming,
@@ -418,6 +464,17 @@ where
             self.last_speed_kmh = fix.speed_kmh;
             self.last_timestamp_ms = Some(fix.timestamp_ms);
 
+            if let Some(ref mut zone) = self.active_avg_zone {
+                let delta_m = if let Some((plat, plon)) = zone.last_fix_pos {
+                    haversine_m(plat, plon, fix.lat, fix.lon)
+                } else {
+                    let dt_s = (time_gap_ms.max(0) as f64) / 1000.0;
+                    (fix.speed_kmh.max(0.0) / 3.6) * dt_s
+                };
+                zone.traveled_m += delta_m;
+                zone.last_fix_pos = Some((fix.lat, fix.lon));
+            }
+
             // Kiểm tra có đi qua nút giao bậc >= 3 kể từ bước trước không -> hết hiệu lực NextIntersection
             if let Some(pr_idx) = prev_road_idx {
                 if self.crossed_intersection(pr_idx, prev_along_m, prev_forward, r_idx, along_m, fwd) {
@@ -435,21 +492,60 @@ where
             }
 
             // Kiểm tra các biển vừa đi qua trên đoạn đường
-            crossed_signs = self.detect_crossed_signs(r_idx, prev_road_idx, prev_along_m, along_m, fwd);
+            crossed_signs = self.detect_crossed_signs(
+                r_idx,
+                prev_road_idx,
+                prev_along_m,
+                along_m,
+                fwd,
+                fix.timestamp_ms,
+            );
             for (sf, _) in &crossed_signs {
-                self.apply_crossed_sign(sf);
+                self.apply_crossed_sign(sf, r_idx, &fix);
             }
 
-            let upcoming = self.collect_upcoming(r_idx, along_m, fwd);
-            let state = self.build_state(Some(r_idx), gps_degraded);
+            if self
+                .active_avg_zone
+                .as_ref()
+                .map(|z| z.traveled_m > z.total_length_m + 200.0)
+                .unwrap_or(false)
+            {
+                self.active_avg_zone = None;
+            }
+
+            let upcoming = self.collect_upcoming(r_idx, along_m, fwd, fix.timestamp_ms);
+            let state = self.build_state(Some(r_idx), gps_degraded, fix.speed_kmh, fix.timestamp_ms);
             MatchStepOutput {
                 state,
                 upcoming,
                 crossed_signs,
             }
         } else {
+            if let Some(ref mut zone) = self.active_avg_zone {
+                let delta_m = if let Some((plat, plon)) = zone.last_fix_pos {
+                    haversine_m(plat, plon, fix.lat, fix.lon)
+                } else {
+                    let dt_s = (time_gap_ms.max(0) as f64) / 1000.0;
+                    (fix.speed_kmh.max(0.0) / 3.6) * dt_s
+                };
+                zone.traveled_m += delta_m;
+                zone.last_fix_pos = Some((fix.lat, fix.lon));
+            }
+            if self
+                .active_avg_zone
+                .as_ref()
+                .map(|z| z.traveled_m > z.total_length_m + 200.0)
+                .unwrap_or(false)
+            {
+                self.active_avg_zone = None;
+            }
             self.last_timestamp_ms = Some(fix.timestamp_ms);
-            let state = self.build_state(self.matched_road_idx, gps_degraded);
+            let state = self.build_state(
+                self.matched_road_idx,
+                gps_degraded,
+                fix.speed_kmh,
+                fix.timestamp_ms,
+            );
             MatchStepOutput {
                 state,
                 upcoming: Vec::new(),
@@ -567,6 +663,8 @@ where
     fn sign_matches_direction_with(
         network: &RoadNetwork,
         vehicle: VehicleClass,
+        current_lane: Option<u8>,
+        timestamp_ms: i64,
         last_heading_deg: f64,
         sp: &SignProjection,
         road_idx: usize,
@@ -582,7 +680,10 @@ where
             return false;
         }
         let sf = &network.signs[sp.sign_idx];
-        if !sf.applies_to_vehicle(vehicle) {
+        if !sf.applies_to_vehicle(vehicle)
+            || !sf.applies_to_lane(current_lane)
+            || !sf.applies_to_time(timestamp_ms)
+        {
             return false;
         }
         if let Some(b) = sf.properties.bearing {
@@ -612,6 +713,7 @@ where
         prev_along: f64,
         curr_along: f64,
         curr_fwd: bool,
+        timestamp_ms: i64,
     ) -> Vec<(SignFeature, f64)> {
         let mut out = Vec::new();
         let network = self.network.borrow();
@@ -620,6 +722,8 @@ where
             if !Self::sign_matches_direction_with(
                 network,
                 self.vehicle,
+                self.current_lane,
+                timestamp_ms,
                 self.last_heading_deg,
                 sp,
                 curr_idx,
@@ -651,7 +755,21 @@ where
         out
     }
 
-    fn apply_crossed_sign(&mut self, sf: &SignFeature) {
+    fn current_road_limit(&self, road_idx: usize) -> Option<u16> {
+        let network = self.network.borrow();
+        let rules = self.rules.borrow();
+        let road = &network.roads[road_idx];
+        let road_type =
+            RoadType::from_osm(&road.highway, road.oneway, road.lanes, road.is_dual_carriageway);
+        let default_limit = rules.default_speed(self.vehicle, self.in_urban, road_type);
+        self.posted_speed
+            .as_ref()
+            .map(|p| p.limit_kmh)
+            .or_else(|| road.explicit_maxspeed(self.travel_forward))
+            .or_else(|| default_limit.map(|d| d.max_kmh))
+    }
+
+    fn apply_crossed_sign(&mut self, sf: &SignFeature, curr_road_idx: usize, fix: &GpsFix) {
         match sf.properties.kind {
             SignKind::UrbanStart => {
                 self.in_urban = true;
@@ -692,11 +810,53 @@ where
                 self.posted_speed = None;
                 self.no_overtaking = None;
             }
+            SignKind::AverageSpeedCamera => {
+                if let Some(sec) = &sf.properties.section {
+                    match sec.role.as_str() {
+                        "start" => {
+                            let limit_kmh = sf
+                                .properties
+                                .value
+                                .map(|v| v.round() as u16)
+                                .or_else(|| self.current_road_limit(curr_road_idx))
+                                .unwrap_or(80);
+                            self.active_avg_zone = Some(ActiveAvgSectionTracker {
+                                section_id: sec.section_id.clone(),
+                                limit_kmh,
+                                total_length_m: sec.length_m.unwrap_or(2000.0).max(1.0),
+                                entry_timestamp_ms: fix.timestamp_ms,
+                                traveled_m: 0.0,
+                                last_fix_pos: Some((fix.lat, fix.lon)),
+                            });
+                        }
+                        "end" => {
+                            let matches_id = self
+                                .active_avg_zone
+                                .as_ref()
+                                .map(|z| {
+                                    z.section_id == sec.section_id
+                                        || sec.pair_id.as_deref() == Some(z.section_id.as_str())
+                                })
+                                .unwrap_or(false);
+                            if matches_id || self.active_avg_zone.is_some() {
+                                self.active_avg_zone = None;
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
             _ => {}
         }
     }
 
-    fn collect_upcoming(&self, start_road: usize, along_m: f64, travel_forward: bool) -> Vec<UpcomingSign> {
+    fn collect_upcoming(
+        &self,
+        start_road: usize,
+        along_m: f64,
+        travel_forward: bool,
+        timestamp_ms: i64,
+    ) -> Vec<UpcomingSign> {
         let network = self.network.borrow();
         let corridor = network.connected_downstream(
             start_road,
@@ -713,6 +873,8 @@ where
                 if !Self::sign_matches_direction_with(
                     network,
                     self.vehicle,
+                    self.current_lane,
+                    timestamp_ms,
                     self.last_heading_deg,
                     sp,
                     r_idx,
@@ -748,7 +910,54 @@ where
         upcoming
     }
 
-    fn build_state(&self, road_idx: Option<usize>, gps_degraded: bool) -> RoadState {
+    fn build_avg_zone_state(&self, speed_kmh: f64, timestamp_ms: i64) -> Option<AverageSpeedZoneState> {
+        let z = self.active_avg_zone.as_ref()?;
+        let elapsed_s_f = ((timestamp_ms - z.entry_timestamp_ms).max(0) as f64) / 1000.0;
+        let clamped_traveled = z.traveled_m.min(z.total_length_m);
+        let remaining_m_f = (z.total_length_m - clamped_traveled).max(0.0);
+        let current_avg_f = if elapsed_s_f >= 1.0 && clamped_traveled > 1.0 {
+            (clamped_traveled / elapsed_s_f) * 3.6
+        } else {
+            speed_kmh.max(0.0)
+        };
+        let min_total_time_s = z.total_length_m / ((z.limit_kmh.max(1) as f64) / 3.6);
+        let time_left_s = min_total_time_s - elapsed_s_f;
+        let recommended_kmh = if remaining_m_f <= 1.0 {
+            z.limit_kmh
+        } else if time_left_s <= 1.0 {
+            0
+        } else {
+            ((remaining_m_f / time_left_s) * 3.6)
+                .floor()
+                .clamp(0.0, z.limit_kmh as f64) as u16
+        };
+        let is_over_limit = elapsed_s_f >= 3.0 && current_avg_f > (z.limit_kmh as f64 + 1.0);
+
+        Some(AverageSpeedZoneState {
+            section_id: z.section_id.clone(),
+            limit_kmh: z.limit_kmh,
+            total_length_m: z.total_length_m.round() as u32,
+            traveled_m: clamped_traveled.round() as u32,
+            remaining_m: remaining_m_f.round() as u32,
+            elapsed_s: elapsed_s_f.round() as u32,
+            current_avg_kmh: current_avg_f.round().clamp(0.0, 250.0) as u16,
+            recommended_kmh,
+            is_over_limit,
+        })
+    }
+
+    fn build_state(
+        &self,
+        road_idx: Option<usize>,
+        gps_degraded: bool,
+        speed_kmh: f64,
+        timestamp_ms: i64,
+    ) -> RoadState {
+        let rules = self.rules.borrow();
+        let spd_rounded = speed_kmh.round().max(0.0) as u16;
+        let safe_distance_m = rules.safe_distance_with_weather_m(spd_rounded, self.wet_road);
+        let average_speed_zone = self.build_avg_zone_state(speed_kmh, timestamp_ms);
+
         let Some(r_idx) = road_idx else {
             return RoadState {
                 matched_way: None,
@@ -758,11 +967,14 @@ where
                 in_urban: self.in_urban,
                 no_overtaking: self.no_overtaking.is_some(),
                 gps_degraded,
+                safe_distance_m,
+                wet_road: self.wet_road,
+                current_lane: self.current_lane,
+                average_speed_zone,
             };
         };
 
         let network = self.network.borrow();
-        let rules = self.rules.borrow();
         let road = &network.roads[r_idx];
         let road_type = RoadType::from_osm(&road.highway, road.oneway, road.lanes, road.is_dual_carriageway);
         let default_limit = rules.default_speed(self.vehicle, self.in_urban, road_type);
@@ -785,6 +997,10 @@ where
             in_urban: self.in_urban,
             no_overtaking,
             gps_degraded,
+            safe_distance_m,
+            wet_road: self.wet_road,
+            current_lane: self.current_lane,
+            average_speed_zone,
         }
     }
 }

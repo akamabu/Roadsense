@@ -237,6 +237,59 @@ pub unsafe extern "C" fn roadsense_engine_set_vehicle(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn roadsense_engine_set_lane(
+    handle: *mut RoadSenseHandle,
+    lane: i32,
+) -> i32 {
+    let res = catch_unwind(AssertUnwindSafe(|| {
+        if handle.is_null() {
+            return Err("Handle NULL".to_string());
+        }
+        let parsed = if lane <= 0 {
+            None
+        } else if lane <= 8 {
+            Some(lane as u8)
+        } else {
+            return Err("Làn vượt giới hạn 1..=8".to_string());
+        };
+        let handle_ref = &*handle;
+        let mut guard = handle_ref
+            .engine
+            .lock()
+            .map_err(|_| "Mutex poisoned".to_string())?;
+        guard.set_lane(parsed);
+        Ok(())
+    }));
+    match res {
+        Ok(Ok(())) => 0,
+        _ => -1,
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn roadsense_engine_set_wet_road(
+    handle: *mut RoadSenseHandle,
+    wet_road: bool,
+) -> i32 {
+    let res = catch_unwind(AssertUnwindSafe(|| {
+        if handle.is_null() {
+            return Err("Handle NULL".to_string());
+        }
+        let handle_ref = &*handle;
+        let mut guard = handle_ref
+            .engine
+            .lock()
+            .map_err(|_| "Mutex poisoned".to_string())?;
+        guard.set_wet_road(wet_road);
+        Ok(())
+    }));
+    match res {
+        Ok(Ok(())) => 0,
+        _ => -1,
+    }
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn roadsense_engine_process_fix_json(
     handle: *mut RoadSenseHandle,
     timestamp_ms: i64,
@@ -281,6 +334,18 @@ pub unsafe extern "C" fn roadsense_default_speed_limit_kmh(
         let v_str = cstr_to_str(vehicle_class, "vehicle_class").ok()?;
         let r_str = cstr_to_str(road_type, "road_type").ok()?;
         default_speed_limit_value(v_str, r_str, in_urban).ok()
+    }));
+    match res {
+        Ok(Some(v)) => v,
+        _ => -1,
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn roadsense_safe_distance_m(speed_kmh: u16, wet_road: bool) -> i32 {
+    let res = catch_unwind(AssertUnwindSafe(|| {
+        let rules = SpeedRules::embedded().ok()?;
+        rules.safe_distance_with_weather_m(speed_kmh, wet_road).map(|d| d as i32)
     }));
     match res {
         Ok(Some(v)) => v,

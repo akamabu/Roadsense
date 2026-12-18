@@ -1,0 +1,24 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [105.78, 21.0],
+          [105.78, 21.018]
+        ]
+      },
+      "properties": {
+        "osm_way": 701,
+        "highway": "trunk",
+        "oneway": true,
+        "lanes": 3,
+        "is_dual_carriageway": true,
+        "maxspeed": 80,
+        "ref": "DLTL"
+      }
+    }
+  ]
+}

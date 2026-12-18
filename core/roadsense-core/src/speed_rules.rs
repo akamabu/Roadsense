@@ -275,6 +275,17 @@ impl SpeedRules {
         }
         None
     }
+
+    /// Khoảng cách an toàn tối thiểu (mét) có xét mặt đường trơn/mưa (+30%, làm tròn lên bội 5 m).
+    pub fn safe_distance_with_weather_m(&self, speed_kmh: u16, wet_road: bool) -> Option<u16> {
+        self.safe_distance_m(speed_kmh).map(|d| {
+            if wet_road {
+                (((d as u32 * 130 + 499) / 500) * 5) as u16
+            } else {
+                d
+            }
+        })
+    }
 }
 
 #[cfg(test)]

@@ -147,6 +147,23 @@ impl SignFeature {
             _ => true,
         }
     }
+
+    pub fn applies_to_lane(&self, current_lane: Option<u8>) -> bool {
+        match (
+            current_lane,
+            self.properties.applies_to.as_ref().and_then(|a| a.lanes.as_ref()),
+        ) {
+            (Some(lane), Some(lanes)) if !lanes.is_empty() => lanes.contains(&lane),
+            _ => true,
+        }
+    }
+
+    pub fn applies_to_time(&self, timestamp_ms: i64) -> bool {
+        match self.properties.applies_to.as_ref().and_then(|a| a.time.as_deref()) {
+            Some(spec) => crate::time_window::is_active_at_vn_time(spec, timestamp_ms),
+            None => true,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -187,6 +204,19 @@ pub struct GpsFix {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AverageSpeedZoneState {
+    pub section_id: String,
+    pub limit_kmh: u16,
+    pub total_length_m: u32,
+    pub traveled_m: u32,
+    pub remaining_m: u32,
+    pub elapsed_s: u32,
+    pub current_avg_kmh: u16,
+    pub recommended_kmh: u16,
+    pub is_over_limit: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoadState {
     pub matched_way: Option<i64>,
     pub travel_forward: bool,
@@ -195,6 +225,10 @@ pub struct RoadState {
     pub in_urban: bool,
     pub no_overtaking: bool,
     pub gps_degraded: bool,
+    pub safe_distance_m: Option<u16>,
+    pub wet_road: bool,
+    pub current_lane: Option<u8>,
+    pub average_speed_zone: Option<AverageSpeedZoneState>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

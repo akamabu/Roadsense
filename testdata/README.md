@@ -1,6 +1,6 @@
 # Bộ kịch bản GPX & Golden Tests (`testdata/`)
 
-Chứa 5 kịch bản tổng hợp phục vụ kiểm thử tự động **Issue #6, #7, #8**:
+Chứa 7 kịch bản tổng hợp phục vụ kiểm thử tự động **Issue #6, #7, #8**:
 
 | Thư mục | Kịch bản kiểm chứng chính | Kết quả bắt buộc |
 |---|---|---|
@@ -9,6 +9,8 @@ Chứa 5 kịch bản tổng hợp phục vụ kiểm thử tự động **Issue
 | `03-urban-boundary-r420` | Quốc lộ 2 chiều (`80 → R.420 → qua nút giao → R.421`) | Giữ `50 km/h` qua nút giao nội thị (vì `R.420` có hiệu lực vùng), chỉ về `80 km/h` sau `R.421` |
 | `04-parallel-frontage-road` | Đường chính `80 km/h` song song đường gom `40 km/h` (cách 18 m, cùng hướng `90°`) + camera ngược chiều | Không báo nhầm 2 biển/camera trên đường gom và 1 camera ngược chiều |
 | `05-tunnel-gps-loss` | Hầm đường bộ (`P.127[60]` trước hầm, `hdop` cao lệch về đường mặt đất + mất GPS 10s, ra hầm `DP.134`) | Bật `gps_degraded`, giữ nguyên giới hạn `60 km/h` trong hầm, ra hầm phục hồi `90 km/h` |
+| `06-average-speed-zone` | Đo tốc độ trung bình `1000 m` (`80 km/h`), chạy `100 km/h` rồi giảm còn `67 km/h` | Phát `avg_zone_entered`, `avg_zone_overspeed` (tính tốc độ khuyến nghị), và `avg_zone_exited` |
+| `07-time-lane-speed-cliff` | Đường trục đa làn lúc `07:30` VN, làn 1, mặt đường ướt | Báo biển `P.127[60]` (làn 1 + giờ cao điểm), lọc bỏ biển làn 2 & biển đêm `22:00-05:00` |
 
 ## Cách thêm một vết GPX mới
 

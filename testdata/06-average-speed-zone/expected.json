@@ -1,0 +1,31 @@
+{
+  "vehicle": "car_light",
+  "in_urban": false,
+  "expect_avg_zone_seen": true,
+  "events": [
+    {
+      "event_type": "sign_approaching",
+      "sign_id": "osm:node/601-avg-start",
+      "level": 2,
+      "limit_kmh": 80
+    },
+    {
+      "event_type": "avg_zone_entered",
+      "level": 2,
+      "limit_kmh": 80
+    },
+    {
+      "event_type": "avg_zone_overspeed",
+      "level": 3,
+      "limit_kmh": 80
+    },
+    {
+      "event_type": "avg_zone_exited",
+      "level": 1
+    }
+  ],
+  "final_state": {
+    "speed_limit_kmh": 100,
+    "in_urban": false
+  }
+}

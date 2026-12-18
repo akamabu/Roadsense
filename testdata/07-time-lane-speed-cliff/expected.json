@@ -1,0 +1,40 @@
+{
+  "vehicle": "car_light",
+  "in_urban": false,
+  "lane": 1,
+  "wet_road": true,
+  "forbidden_sign_ids": [
+    "osm:node/701-spd40-l2-only",
+    "osm:node/701-noturn-night"
+  ],
+  "events": [
+    {
+      "event_type": "sign_approaching",
+      "sign_id": "osm:node/701-spd60-l1-peak",
+      "limit_kmh": 60
+    },
+    {
+      "event_type": "speed_limit_changed",
+      "limit_kmh": 60
+    },
+    {
+      "event_type": "overspeed_started",
+      "level": 3,
+      "limit_kmh": 60
+    },
+    {
+      "event_type": "sign_approaching",
+      "sign_id": "osm:node/701-r420",
+      "level": 2
+    },
+    {
+      "event_type": "entered_urban",
+      "level": 1,
+      "limit_kmh": 60
+    }
+  ],
+  "final_state": {
+    "speed_limit_kmh": 60,
+    "in_urban": true
+  }
+}
