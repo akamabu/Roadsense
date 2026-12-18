@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0E1116"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <TextView
+        android:id="@+id/provinceStatusText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Danh mục 34 tỉnh/thành Việt Nam (ISO3166-2)"
+        android:textColor="#90CAF9"
+        android:textSize="14sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:orientation="horizontal">
+
+        <EditText
+            android:id="@+id/catalogUrlInput"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:background="#1B222C"
+            android:hint="URL catalog.json"
+            android:paddingHorizontal="10dp"
+            android:singleLine="true"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#78909C"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/fetchCatalogButton"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:layout_marginStart="8dp"
+            android:text="Tải catalog"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <EditText
+        android:id="@+id/provinceSearchInput"
+        android:layout_width="match_parent"
+        android:layout_height="42dp"
+        android:layout_marginTop="8dp"
+        android:background="#1B222C"
+        android:hint="Tìm tỉnh / thành (ví dụ: Hà Nội, Hồ Chí Minh, VN-HN...)"
+        android:paddingHorizontal="10dp"
+        android:singleLine="true"
+        android:textColor="#FFFFFF"
+        android:textColorHint="#78909C"
+        android:textSize="13sp" />
+
+    <ListView
+        android:id="@+id/provinceListView"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="10dp"
+        android:layout_weight="1"
+        android:divider="#263238"
+        android:dividerHeight="1dp" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/osm_attribution"
+        android:textColor="#78909C"
+        android:textSize="11sp" />
+
+</LinearLayout>

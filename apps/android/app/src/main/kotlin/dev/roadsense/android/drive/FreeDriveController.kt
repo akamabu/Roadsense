@@ -5,6 +5,7 @@ import dev.roadsense.android.core.AverageSpeedZoneDto
 import dev.roadsense.android.core.CoastDownAdvisoryDto
 import dev.roadsense.android.core.RoadSenseEngineClient
 import dev.roadsense.android.core.StepResultDto
+import dev.roadsense.android.core.TripScorecardDto
 import dev.roadsense.android.core.UpcomingSignDto
 import dev.roadsense.wear.huawei.DeliveryOutcome
 import dev.roadsense.wear.huawei.HuaweiWearEngineAdapter
@@ -27,7 +28,10 @@ data class FreeDriveHudSnapshot(
     val coastDown: CoastDownAdvisoryDto? = null,
     val hapticPattern: String = "none",
     val spokenSummaryVi: String? = null,
-    val quietWatchOnlyMode: Boolean = false
+    val quietWatchOnlyMode: Boolean = false,
+    val matchedWay: Long? = null,
+    val roadLayer: Int = 0,
+    val onElevatedWay: Boolean = false
 )
 
 /**
@@ -51,6 +55,10 @@ class FreeDriveController(
     fun changeLane(lane: Int?): Boolean = engine.setLane(lane)
 
     fun setWetRoad(wetRoad: Boolean): Boolean = engine.setWetRoad(wetRoad)
+
+    fun tripScorecard(): TripScorecardDto? = engine.tripScorecard()
+
+    fun exportAnonymizedGpx(trimEndsM: Double = 300.0): String = engine.exportAnonymizedGpx(trimEndsM)
 
     fun onLocationFix(
         timestampMs: Long,
@@ -121,7 +129,10 @@ class FreeDriveController(
             coastDown = step.coastDown,
             hapticPattern = step.hapticPattern,
             spokenSummaryVi = step.spokenSummaryVi,
-            quietWatchOnlyMode = quietWatchOnlyMode
+            quietWatchOnlyMode = quietWatchOnlyMode,
+            matchedWay = step.state.matchedWay,
+            roadLayer = step.state.roadLayer,
+            onElevatedWay = step.state.onElevatedWay
         )
     }
 }

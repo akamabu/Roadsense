@@ -39,7 +39,26 @@ data class RoadStateDto(
     val safeDistanceM: Int? = null,
     val wetRoad: Boolean = false,
     val currentLane: Int? = null,
+    val roadLayer: Int = 0,
+    val onElevatedWay: Boolean = false,
     val averageSpeedZone: AverageSpeedZoneDto? = null
+)
+
+data class TripScorecardDto(
+    val totalDistanceM: Int,
+    val durationS: Int,
+    val fixCount: Int,
+    val maxSpeedKmh: Int,
+    val avgSpeedKmh: Int,
+    val overspeedEvents: Int,
+    val overspeedDurationS: Int,
+    val smoothCoastDowns: Int,
+    val hardBrakeAdvisories: Int,
+    val avgSpeedZonesPassed: Int,
+    val avgSpeedZonesCompliant: Int,
+    val safetyScore: Int,
+    val grade: String,
+    val summaryVi: String
 )
 
 data class UpcomingSignDto(
@@ -86,6 +105,8 @@ interface RoadSenseEngineClient : Closeable {
         headingDeg: Double,
         accuracyM: Double
     ): StepResultDto
+    fun tripScorecard(): TripScorecardDto? = null
+    fun exportAnonymizedGpx(trimEndsM: Double = 300.0): String = ""
 }
 
 object RoadSenseNativeBridge {
@@ -155,6 +176,12 @@ object RoadSenseNativeBridge {
         speedKmh: Int,
         wetRoad: Boolean
     ): Int
+
+    @JvmStatic
+    external fun nativeTripScorecardJson(handlePtr: Long): String
+
+    @JvmStatic
+    external fun nativeExportAnonymizedGpx(handlePtr: Long, trimEndsM: Double): String
 
     @JvmStatic
     external fun nativeDestroy(handlePtr: Long)
@@ -229,6 +256,19 @@ class NativeRoadSenseEngine internal constructor(
     }
 
     @Synchronized
+    override fun tripScorecard(): TripScorecardDto {
+        check(handlePtr != 0L) { "Engine đã được giải phóng" }
+        val raw = RoadSenseNativeBridge.nativeTripScorecardJson(handlePtr)
+        return parseTripScorecardJson(raw)
+    }
+
+    @Synchronized
+    override fun exportAnonymizedGpx(trimEndsM: Double): String {
+        check(handlePtr != 0L) { "Engine đã được giải phóng" }
+        return RoadSenseNativeBridge.nativeExportAnonymizedGpx(handlePtr, trimEndsM)
+    }
+
+    @Synchronized
     override fun close() {
         val ptr = handlePtr
         if (ptr != 0L) {
@@ -265,6 +305,26 @@ class NativeRoadSenseEngine internal constructor(
             else -> 0
         }
 
+        fun parseTripScorecardJson(rawJson: String): TripScorecardDto {
+            val o = JSONObject(rawJson)
+            return TripScorecardDto(
+                totalDistanceM = o.getInt("total_distance_m"),
+                durationS = o.getInt("duration_s"),
+                fixCount = o.getInt("fix_count"),
+                maxSpeedKmh = o.getInt("max_speed_kmh"),
+                avgSpeedKmh = o.getInt("avg_speed_kmh"),
+                overspeedEvents = o.getInt("overspeed_events"),
+                overspeedDurationS = o.getInt("overspeed_duration_s"),
+                smoothCoastDowns = o.getInt("smooth_coast_downs"),
+                hardBrakeAdvisories = o.getInt("hard_brake_advisories"),
+                avgSpeedZonesPassed = o.getInt("avg_speed_zones_passed"),
+                avgSpeedZonesCompliant = o.getInt("avg_speed_zones_compliant"),
+                safetyScore = o.getInt("safety_score"),
+                grade = o.getString("grade"),
+                summaryVi = o.getString("summary_vi")
+            )
+        }
+
         fun parseStepResultJson(rawJson: String): StepResultDto {
             val root = JSONObject(rawJson)
             val sObj = root.getJSONObject("state")
@@ -298,6 +358,8 @@ class NativeRoadSenseEngine internal constructor(
                 safeDistanceM = optNullableInt(sObj, "safe_distance_m"),
                 wetRoad = sObj.optBoolean("wet_road", false),
                 currentLane = optNullableInt(sObj, "current_lane"),
+                roadLayer = sObj.optInt("road_layer", 0),
+                onElevatedWay = sObj.optBoolean("on_elevated_way", false),
                 averageSpeedZone = avgZone
             )
 

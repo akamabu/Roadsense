@@ -105,6 +105,13 @@
             android:textSize="14sp"
             android:visibility="gone" />
 
+        <dev.roadsense.android.ui.TacticalMapView
+            android:id="@+id/tacticalMapView"
+            android:layout_width="match_parent"
+            android:layout_height="190dp"
+            android:layout_marginTop="10dp"
+            android:visibility="gone" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -156,6 +163,7 @@
             android:textSize="14sp" />
 
         <LinearLayout
+            android:id="@+id/quickActionRow"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
@@ -168,7 +176,7 @@
                 android:layout_marginEnd="4dp"
                 android:layout_weight="1"
                 android:text="@string/btn_mirror_hud"
-                android:textSize="12sp" />
+                android:textSize="11sp" />
 
             <Button
                 android:id="@+id/quietFamilyButton"
@@ -177,7 +185,7 @@
                 android:layout_marginEnd="4dp"
                 android:layout_weight="1"
                 android:text="@string/btn_quiet_family"
-                android:textSize="12sp" />
+                android:textSize="11sp" />
 
             <Button
                 android:id="@+id/wetRoadButton"
@@ -186,7 +194,7 @@
                 android:layout_marginEnd="4dp"
                 android:layout_weight="1"
                 android:text="@string/btn_wet_road"
-                android:textSize="12sp" />
+                android:textSize="11sp" />
 
             <Button
                 android:id="@+id/quickPinButton"
@@ -194,7 +202,7 @@
                 android:layout_height="44dp"
                 android:layout_weight="1"
                 android:text="@string/btn_quick_pin"
-                android:textSize="12sp" />
+                android:textSize="11sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -203,10 +211,76 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/pipModeButton"
+                    android:layout_width="0dp"
+                    android:layout_height="42dp"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:text="@string/btn_pip_mode"
+                    android:textSize="11sp" />
+
+                <Button
+                    android:id="@+id/floatingBubbleButton"
+                    android:layout_width="0dp"
+                    android:layout_height="42dp"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:text="@string/btn_floating_bubble"
+                    android:textSize="11sp" />
+
+                <Button
+                    android:id="@+id/mapToggleButton"
+                    android:layout_width="0dp"
+                    android:layout_height="42dp"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:text="@string/btn_map_toggle"
+                    android:textSize="11sp" />
+
+                <Button
+                    android:id="@+id/tripScorecardButton"
+                    android:layout_width="0dp"
+                    android:layout_height="42dp"
+                    android:layout_weight="1"
+                    android:text="@string/btn_trip_scorecard"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/provincesButton"
+                    android:layout_width="0dp"
+                    android:layout_height="42dp"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:text="@string/btn_provinces"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/reviewPinsButton"
+                    android:layout_width="0dp"
+                    android:layout_height="42dp"
+                    android:layout_weight="1"
+                    android:text="@string/btn_review_pins"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="12dp"
                 android:text="Nhóm phương tiện (Thông tư 38/2024):"
                 android:textColor="#B0BEC5"
                 android:textSize="13sp" />

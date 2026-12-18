@@ -13,4 +13,12 @@
     <string name="btn_quiet_family">Gia đình ngủ</string>
     <string name="btn_wet_road">Đường trơn</string>
     <string name="btn_quick_pin">Ghim 1 chạm</string>
+    <string name="btn_pip_mode">Thu nhỏ PiP</string>
+    <string name="btn_floating_bubble">Bong bóng nổi</string>
+    <string name="btn_provinces">Gói 34 tỉnh</string>
+    <string name="btn_review_pins">Duyệt Ghim</string>
+    <string name="btn_map_toggle">Bản đồ</string>
+    <string name="btn_trip_scorecard">Điểm chuyến đi</string>
+    <string name="title_province_manager">Quản lý 34 Gói Tỉnh Offline</string>
+    <string name="title_quick_pin_review">Duyệt &amp; Gửi Ghim 1 chạm</string>
 </resources>

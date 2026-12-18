@@ -1,0 +1,100 @@
+{
+  "version": 8,
+  "name": "RoadSense Vietnam Driving Dark",
+  "metadata": {
+    "roadsense:version": "1.0.0",
+    "roadsense:legal_review": "docs/LEGAL.md",
+    "roadsense:attribution": "© OpenStreetMap contributors (ODbL 1.0)"
+  },
+  "center": [106.7, 10.8],
+  "zoom": 6,
+  "sources": {
+    "osm_raster": {
+      "type": "raster",
+      "tiles": [
+        "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+      ],
+      "tileSize": 256,
+      "maxzoom": 19,
+      "attribution": "© OpenStreetMap contributors (ODbL 1.0)"
+    },
+    "vn_sovereignty_places": {
+      "type": "geojson",
+      "data": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [112.33, 16.53]
+            },
+            "properties": {
+              "name": "Quần đảo Hoàng Sa (Đà Nẵng, Việt Nam)",
+              "short_name": "Quần đảo Hoàng Sa",
+              "kind": "archipelago"
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [114.33, 10.0]
+            },
+            "properties": {
+              "name": "Quần đảo Trường Sa (Khánh Hòa, Việt Nam)",
+              "short_name": "Quần đảo Trường Sa",
+              "kind": "archipelago"
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [111.5, 13.0]
+            },
+            "properties": {
+              "name": "Biển Đông",
+              "short_name": "Biển Đông",
+              "kind": "sea"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "layers": [
+    {
+      "id": "background",
+      "type": "background",
+      "paint": {
+        "background-color": "#0e1116"
+      }
+    },
+    {
+      "id": "osm-basemap-dark",
+      "type": "raster",
+      "source": "osm_raster",
+      "paint": {
+        "raster-brightness-max": 0.45,
+        "raster-contrast": 0.2,
+        "raster-saturation": -0.65
+      }
+    },
+    {
+      "id": "vn-sovereignty-labels",
+      "type": "symbol",
+      "source": "vn_sovereignty_places",
+      "layout": {
+        "text-field": ["get", "short_name"],
+        "text-size": 13,
+        "text-allow-overlap": true
+      },
+      "paint": {
+        "text-color": "#f8fafc",
+        "text-halo-color": "#0f172a",
+        "text-halo-width": 2
+      }
+    }
+  ]
+}
