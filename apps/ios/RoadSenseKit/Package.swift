@@ -15,9 +15,9 @@ let package = Package(
         )
     ],
     targets: [
-        .target(
+        .systemLibrary(
             name: "CRoadSenseFFI",
-            publicHeadersPath: "include"
+            path: "Sources/CRoadSenseFFI"
         ),
         .target(
             name: "RoadSenseKit",

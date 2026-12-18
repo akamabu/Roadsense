@@ -7,29 +7,27 @@
 - `settings.gradle.kts`: khai báo multi-module `:app` và `:wear-bridge` (`../android-wear-bridge`).
 - `app/src/main/kotlin/dev/roadsense/android/`:
   - [`core/RoadSenseNativeBridge.kt`](app/src/main/kotlin/dev/roadsense/android/core/RoadSenseNativeBridge.kt): JNI `external` functions khớp với `core/roadsense-ffi/src/jni_bridge.rs`.
-  - [`data/ProvincePackManager.kt`](app/src/main/kotlin/dev/roadsense/android/data/ProvincePackManager.kt): xác thực `manifest.json`, SHA-256 của `roads.geojson.gz`/`signs.geojson.gz` và `ATTRIBUTION.txt`.
+  - [`data/ProvincePackManager.kt`](app/src/main/kotlin/dev/roadsense/android/data/ProvincePackManager.kt) & [`data/ProvinceCatalogClient.kt`](app/src/main/kotlin/dev/roadsense/android/data/ProvinceCatalogClient.kt): xác thực `manifest.json`, SHA-256 của gói tỉnh theo `catalog.json` 34 tỉnh, và hiển thị `ATTRIBUTION.txt`.
+  - `app/src/main/assets/demo/`: gói GPX + GeoJSON mẫu (`ct01-*`, `r420-*`) để test ngay trên thiết bị mà không cần tự sao chép file thủ công.
+  - `app/src/foss/` & `app/src/huawei/`: tách biệt flavor thuần nguồn mở (`foss`) với flavor liên kết trực tiếp `com.huawei.hms:wearengine:5.0.3.304` (`HuaweiHmsWearEngineTransport` trong `huawei`).
   - [`drive/GpxTrackParser.kt`](app/src/main/kotlin/dev/roadsense/android/drive/GpxTrackParser.kt) & [`drive/FreeDriveController.kt`](app/src/main/kotlin/dev/roadsense/android/drive/FreeDriveController.kt): phát lại GPX và điều phối vòng lặp Lái tự do.
   - [`drive/VoiceAlertSpeaker.kt`](app/src/main/kotlin/dev/roadsense/android/drive/VoiceAlertSpeaker.kt): phát cảnh báo giọng nói tiếng Việt qua `TextToSpeech`.
   - [`service/FreeDriveForegroundService.kt`](app/src/main/kotlin/dev/roadsense/android/service/FreeDriveForegroundService.kt): `ForegroundService` loại `location` chạy nền liên tục khi lái xe.
   - [`ui/MainActivity.kt`](app/src/main/kotlin/dev/roadsense/android/ui/MainActivity.kt): giao diện HUD tương phản cao, chọn nhóm xe Thông tư 38/2024, ghi nguồn `© OpenStreetMap contributors (ODbL 1.0)`.
 
-## Kiểm thử và biên dịch (đã chạy trên CI/VM)
+## Kiểm thử và biên dịch (đã chạy trên VM & CI `android-ndk-and-apks`)
 
 ```bash
-cargo build -p roadsense-ffi
-gradle -p apps/android :wear-bridge:test :app:testDebugUnitTest :app:assembleDebug
+./apps/android/scripts/build-rust-jni.sh
+make test-android
 ```
 
+- `build-rust-jni.sh`: dùng Android NDK biên dịch chéo `libroadsense_ffi.so` cho `arm64-v8a` và `x86_64` vào `app/src/main/jniLibs/`.
 - `:wear-bridge:test`: JUnit kiểm tra mã hóa gói `< 256 B`, giới hạn `< 1024 B`, điều phối P2P và kênh dự phòng `NOTIFY <= 400` ký tự.
-- `:app:testDebugUnitTest`: tải trực tiếp `target/debug/libroadsense_ffi.so` qua JNI trên JVM thật và chạy lại kịch bản GPX `01-expressway-ct01` và `03-urban-boundary-r420`.
-- `:app:assembleDebug`: đóng gói APK debug (`app/build/outputs/apk/debug/app-debug.apk`).
+- `:app:testFossDebugUnitTest` & `:app:testHuaweiDebugUnitTest`: tải `target/debug/libroadsense_ffi.so` qua JNI trên JVM thật và kiểm thử `ProvinceCatalogClient` + GPX `01-expressway-ct01` / `03-urban-boundary-r420`.
+- `:app:assembleFossDebug` & `:app:assembleHuaweiDebug`: đóng gói hai APK nhúng đủ `lib/arm64-v8a/libroadsense_ffi.so` và `lib/x86_64/libroadsense_ffi.so`.
 
-## Đóng gói thư viện native cho thiết bị Android thật
+## Lưu ý phát hành trên thiết bị thật
 
-Do môi trường CI Linux tiêu chuẩn chưa cài sẵn Android NDK, file APK debug trên CI chưa nhúng `.so` theo từng ABI. Trước khi cài APK lên điện thoại thật:
-
-1. Cài Android NDK + `cargo-ndk`, sau đó biên dịch `libroadsense_ffi.so`:
-   ```bash
-   cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o apps/android/app/src/main/jniLibs build --release -p roadsense-ffi
-   ```
-2. Gắn Huawei Wear Engine AAR (`com.huawei.hms:wearengine`) vào module đồng hồ thật (thay thế `AndroidStubWearEngineTransport` trong `MainActivity.kt`) và đăng ký chữ ký SHA-256 trên AppGallery Connect.
+1. Đăng ký SHA-256 của keystore release và xin quyền `DEVICE_MANAGER` / `NOTIFY` trên Huawei AppGallery Connect cho flavor `huawei`.
+2. Flavor `foss` có thể phân phối độc lập trên GitHub Releases / F-Droid không kèm SDK độc quyền.

@@ -1,0 +1,257 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="RoadSense Test Generator" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk><name>RoadSense Scenario</name><trkseg>
+    <trkpt lat="10.800000" lon="106.700000">
+      <time>2026-12-18T08:00:00Z</time>
+      <extensions>
+        <speed>26.39</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.800450" lon="106.700000">
+      <time>2026-12-18T08:00:02Z</time>
+      <extensions>
+        <speed>26.39</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.800900" lon="106.700000">
+      <time>2026-12-18T08:00:04Z</time>
+      <extensions>
+        <speed>26.39</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.801350" lon="106.700000">
+      <time>2026-12-18T08:00:06Z</time>
+      <extensions>
+        <speed>26.39</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.801800" lon="106.700000">
+      <time>2026-12-18T08:00:08Z</time>
+      <extensions>
+        <speed>26.39</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.802250" lon="106.700000">
+      <time>2026-12-18T08:00:10Z</time>
+      <extensions>
+        <speed>26.39</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.802700" lon="106.700000">
+      <time>2026-12-18T08:00:12Z</time>
+      <extensions>
+        <speed>26.39</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.803150" lon="106.700000">
+      <time>2026-12-18T08:00:14Z</time>
+      <extensions>
+        <speed>26.39</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.803600" lon="106.700000">
+      <time>2026-12-18T08:00:16Z</time>
+      <extensions>
+        <speed>26.39</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.804050" lon="106.700000">
+      <time>2026-12-18T08:00:18Z</time>
+      <extensions>
+        <speed>26.39</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.804500" lon="106.700000">
+      <time>2026-12-18T08:00:20Z</time>
+      <extensions>
+        <speed>26.39</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.804950" lon="106.700000">
+      <time>2026-12-18T08:00:22Z</time>
+      <extensions>
+        <speed>26.39</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.805400" lon="106.700000">
+      <time>2026-12-18T08:00:24Z</time>
+      <extensions>
+        <speed>26.39</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.805850" lon="106.700000">
+      <time>2026-12-18T08:00:26Z</time>
+      <extensions>
+        <speed>30.00</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.806300" lon="106.700000">
+      <time>2026-12-18T08:00:28Z</time>
+      <extensions>
+        <speed>30.00</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.806750" lon="106.700000">
+      <time>2026-12-18T08:00:30Z</time>
+      <extensions>
+        <speed>30.00</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.807200" lon="106.700000">
+      <time>2026-12-18T08:00:32Z</time>
+      <extensions>
+        <speed>30.00</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.807650" lon="106.700000">
+      <time>2026-12-18T08:00:34Z</time>
+      <extensions>
+        <speed>30.00</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.808100" lon="106.700000">
+      <time>2026-12-18T08:00:36Z</time>
+      <extensions>
+        <speed>30.00</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.808550" lon="106.700000">
+      <time>2026-12-18T08:00:38Z</time>
+      <extensions>
+        <speed>30.00</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.809000" lon="106.700000">
+      <time>2026-12-18T08:00:40Z</time>
+      <extensions>
+        <speed>30.00</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.809450" lon="106.700000">
+      <time>2026-12-18T08:00:42Z</time>
+      <extensions>
+        <speed>30.00</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.809900" lon="106.700000">
+      <time>2026-12-18T08:00:44Z</time>
+      <extensions>
+        <speed>30.00</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.810350" lon="106.700000">
+      <time>2026-12-18T08:00:46Z</time>
+      <extensions>
+        <speed>30.00</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.810800" lon="106.700000">
+      <time>2026-12-18T08:00:48Z</time>
+      <extensions>
+        <speed>30.00</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.811250" lon="106.700000">
+      <time>2026-12-18T08:00:50Z</time>
+      <extensions>
+        <speed>30.00</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.811700" lon="106.700000">
+      <time>2026-12-18T08:00:52Z</time>
+      <extensions>
+        <speed>30.00</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.812150" lon="106.700000">
+      <time>2026-12-18T08:00:54Z</time>
+      <extensions>
+        <speed>30.00</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.812600" lon="106.700000">
+      <time>2026-12-18T08:00:56Z</time>
+      <extensions>
+        <speed>30.00</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.813050" lon="106.700000">
+      <time>2026-12-18T08:00:58Z</time>
+      <extensions>
+        <speed>30.00</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.813500" lon="106.700000">
+      <time>2026-12-18T08:01:00Z</time>
+      <extensions>
+        <speed>30.00</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.813950" lon="106.700000">
+      <time>2026-12-18T08:01:02Z</time>
+      <extensions>
+        <speed>30.00</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.814400" lon="106.700000">
+      <time>2026-12-18T08:01:04Z</time>
+      <extensions>
+        <speed>30.00</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.814850" lon="106.700000">
+      <time>2026-12-18T08:01:06Z</time>
+      <extensions>
+        <speed>30.00</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.815300" lon="106.700000">
+      <time>2026-12-18T08:01:08Z</time>
+      <extensions>
+        <speed>30.00</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+    <trkpt lat="10.815750" lon="106.700000">
+      <time>2026-12-18T08:01:10Z</time>
+      <extensions>
+        <speed>30.00</speed>
+        <hdop>1.0</hdop>
+      </extensions>
+    </trkpt>
+  </trkseg></trk>
+</gpx>

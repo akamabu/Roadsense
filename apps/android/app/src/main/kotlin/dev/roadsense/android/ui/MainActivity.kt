@@ -26,10 +26,9 @@ import dev.roadsense.android.drive.GpxTrackParser
 import dev.roadsense.android.drive.VoiceAlertSpeaker
 import dev.roadsense.android.service.FreeDriveForegroundService
 import dev.roadsense.android.service.LiveLocationBus
+import dev.roadsense.android.wear.WearTransportProvider
 import dev.roadsense.wear.huawei.BridgePolicy
-import dev.roadsense.wear.huawei.ConnectedWearDevice
 import dev.roadsense.wear.huawei.HuaweiWearEngineAdapter
-import dev.roadsense.wear.huawei.WearEngineTransport
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -127,9 +126,16 @@ class MainActivity : AppCompatActivity() {
     private fun setupEngine() {
         speaker = AndroidTtsVoiceAlertSpeaker(this)
         val wearBridge = HuaweiWearEngineAdapter(
-            transport = AndroidStubWearEngineTransport(),
+            transport = WearTransportProvider.create(this),
             policy = BridgePolicy(watchCertFingerprintSha256 = "REGISTER_APPGALLERY_SHA256")
         )
+        WearTransportProvider.requestPermissionsIfSupported(this) { granted ->
+            runOnUiThread {
+                if (granted) {
+                    watchBridgeText.text = "Huawei Wear Engine: Đã cấp quyền DEVICE_MANAGER & NOTIFY"
+                }
+            }
+        }
 
         val packsRoot = File(getExternalFilesDir(null), "packs")
         val verifiedPack = packsRoot.listFiles()
@@ -146,10 +152,12 @@ class MainActivity : AppCompatActivity() {
                     false
                 )
             } else {
-                statusBanner.text = "Chế độ mẫu tích hợp (chưa nạp gói tỉnh ngoài) • Rust FFI v${RoadSenseNativeBridge.nativeVersion()}"
+                val roadsJson = assets.open("demo/ct01-roads.geojson").bufferedReader().use { it.readText() }
+                val signsJson = assets.open("demo/ct01-signs.geojson").bufferedReader().use { it.readText() }
+                statusBanner.text = "Dữ liệu mẫu CT.01 (offline assets) • Rust FFI v${RoadSenseNativeBridge.nativeVersion()}"
                 RoadSenseNativeBridge.openFromJson(
-                    DEMO_EXPRESSWAY_ROADS_JSON,
-                    DEMO_EXPRESSWAY_SIGNS_JSON,
+                    roadsJson,
+                    signsJson,
                     vehicleClasses[vehicleSpinner.selectedItemPosition].first,
                     false
                 )
@@ -157,7 +165,7 @@ class MainActivity : AppCompatActivity() {
             engineHandle = nativeEngine
             controller = FreeDriveController(nativeEngine, wearBridge, speaker ?: dev.roadsense.android.drive.NoOpVoiceAlertSpeaker)
         }.onFailure { err ->
-            statusBanner.text = "Cần nạp libroadsense_ffi.so qua cargo-ndk khi chạy trên thiết bị: ${err.message}"
+            statusBanner.text = "Không nạp được libroadsense_ffi.so: ${err.message}"
         }
     }
 
@@ -173,7 +181,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         demoReplayButton.setOnClickListener {
-            val points = GpxTrackParser.parseString(DEMO_EXPRESSWAY_GPX)
+            val gpxXml = assets.open("demo/ct01-track.gpx").bufferedReader().use { it.readText() }
+            val points = GpxTrackParser.parseString(gpxXml)
             replayExecutor.execute {
                 for (pt in points) {
                     val snap = controller?.onLocationFix(
@@ -185,7 +194,7 @@ class MainActivity : AppCompatActivity() {
                         pt.accuracyM
                     ) ?: break
                     runOnUiThread { renderHud(snap) }
-                    Thread.sleep(350)
+                    Thread.sleep(300)
                 }
             }
         }
@@ -249,51 +258,5 @@ class MainActivity : AppCompatActivity() {
         if (snap.latestEvents.isNotEmpty()) {
             eventLogText.text = snap.latestEvents.joinToString("\n") { "• ${it.messageVi}" }
         }
-    }
-
-    private class AndroidStubWearEngineTransport : WearEngineTransport {
-        override fun findConnectedDevice(): ConnectedWearDevice? = null
-        override fun pingWatchApp(deviceId: String, watchBundleName: String, callback: (Boolean) -> Unit) = callback(false)
-        override fun sendP2pBytes(
-            deviceId: String,
-            watchBundleName: String,
-            watchCertFingerprintSha256: String,
-            bytes: ByteArray,
-            callback: (Boolean, String?) -> Unit
-        ) = callback(false, "Chưa gắn com.huawei.hms:wearengine AAR")
-
-        override fun sendTemplateNotification(
-            deviceId: String,
-            watchBundleName: String,
-            title: String,
-            text: String,
-            callback: (Boolean, String?) -> Unit
-        ) = callback(false, "Chưa gắn com.huawei.hms:wearengine AAR")
-    }
-
-    companion object {
-        private const val DEMO_EXPRESSWAY_ROADS_JSON = """
-            {"type":"FeatureCollection","features":[{
-              "type":"Feature",
-              "geometry":{"type":"LineString","coordinates":[[106.7000,10.8000],[106.7000,10.8160]]},
-              "properties":{"osm_way":101,"highway":"motorway","oneway":true,"lanes":2,"is_dual_carriageway":true,"maxspeed":120,"name":"CT.01"}
-            }]}
-        """
-        private const val DEMO_EXPRESSWAY_SIGNS_JSON = """
-            {"type":"FeatureCollection","features":[{
-              "type":"Feature",
-              "geometry":{"type":"Point","coordinates":[106.7000,10.8054]},
-              "properties":{"id":"osm:node/101-spd100","kind":"speed_limit","qcvn_code":"P.127","value":100,"unit":"km/h","bearing":0,"way":{"osm_way":101,"direction":"forward"},"ends_at":"next_intersection","source":"osm"}
-            }]}
-        """
-        private const val DEMO_EXPRESSWAY_GPX = """<?xml version="1.0" encoding="UTF-8"?>
-            <gpx version="1.1"><trk><trkseg>
-              <trkpt lat="10.8000" lon="106.7000"><time>2026-12-18T08:00:00Z</time><extensions><speed>26.39</speed><hdop>1.0</hdop></extensions></trkpt>
-              <trkpt lat="10.8018" lon="106.7000"><time>2026-12-18T08:00:02Z</time><extensions><speed>26.39</speed><hdop>1.0</hdop></extensions></trkpt>
-              <trkpt lat="10.8036" lon="106.7000"><time>2026-12-18T08:00:04Z</time><extensions><speed>26.39</speed><hdop>1.0</hdop></extensions></trkpt>
-              <trkpt lat="10.8054" lon="106.7000"><time>2026-12-18T08:00:06Z</time><extensions><speed>28.00</speed><hdop>1.0</hdop></extensions></trkpt>
-              <trkpt lat="10.8065" lon="106.7000"><time>2026-12-18T08:00:08Z</time><extensions><speed>30.00</speed><hdop>1.0</hdop></extensions></trkpt>
-            </trkseg></trk></gpx>
-        """
     }
 }

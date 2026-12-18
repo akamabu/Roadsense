@@ -33,4 +33,68 @@ final class WatchPayloadTests: XCTestCase {
         // Sau > 100 ms lên cấp 3 -> phát retry
         XCTAssertEqual(throttle.evaluate(level: 3, nowSeconds: 10.200, locationSessionActive: true), .retry)
     }
+
+    func testLiveRustFFIBridgeSpeedRulesAndProcessFix() throws {
+        XCTAssertEqual(RoadSenseEngineBridge.libraryVersion, "0.1.0")
+        XCTAssertEqual(
+            RoadSenseEngineBridge.defaultSpeedLimitKmh(
+                vehicleClass: "car_light",
+                roadType: "dual_or_oneway_multilane",
+                inUrban: true
+            ),
+            60
+        )
+        XCTAssertEqual(
+            RoadSenseEngineBridge.defaultSpeedLimitKmh(
+                vehicleClass: "car_light",
+                roadType: "motorway",
+                inUrban: false
+            ),
+            120
+        )
+
+        let roadsJson = """
+        {
+          "type": "FeatureCollection",
+          "features": [{
+            "type": "Feature",
+            "geometry": {"type": "LineString", "coordinates": [[106.7000, 10.8000], [106.7000, 10.8200]]},
+            "properties": {"osm_way": 1001, "highway": "primary", "oneway": false, "is_dual_carriageway": true}
+          }]
+        }
+        """
+        let signsJson = """
+        {"type": "FeatureCollection", "features": []}
+        """
+        let bridge = try RoadSenseEngineBridge(
+            roadsJson: roadsJson,
+            signsJson: signsJson,
+            vehicleClass: "car_light",
+            initialUrban: false
+        )
+
+        let r1 = try bridge.processFix(
+            timestampMs: 1_000,
+            lat: 10.8050,
+            lon: 106.7000,
+            speedKmh: 85.0,
+            headingDeg: 0.0,
+            accuracyM: 5.0
+        )
+        XCTAssertEqual(r1.envelope.state.speedLimitKmh, 90)
+        XCTAssertLessThan(r1.envelope.watchPayloadBytes, WatchPayload.targetByteBudget)
+        XCTAssertEqual(r1.watchPayload.spd, 85)
+
+        try bridge.setVehicle("heavy")
+        let r2 = try bridge.processFix(
+            timestampMs: 2_000,
+            lat: 10.8055,
+            lon: 106.7000,
+            speedKmh: 85.0,
+            headingDeg: 0.0,
+            accuracyM: 5.0
+        )
+        XCTAssertEqual(r2.envelope.state.speedLimitKmh, 80)
+        XCTAssertEqual(r2.watchPayload.lvl, 3)
+    }
 }

@@ -1,0 +1,93 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.6,
+            10.9
+          ],
+          [
+            106.6,
+            10.905
+          ]
+        ]
+      },
+      "properties": {
+        "osm_way": 301,
+        "highway": "trunk",
+        "oneway": false,
+        "lanes": 2
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.6,
+            10.905
+          ],
+          [
+            106.6,
+            10.912
+          ]
+        ]
+      },
+      "properties": {
+        "osm_way": 302,
+        "highway": "trunk",
+        "oneway": false,
+        "lanes": 2
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.598,
+            10.905
+          ],
+          [
+            106.6,
+            10.905
+          ]
+        ]
+      },
+      "properties": {
+        "osm_way": 303,
+        "highway": "tertiary",
+        "oneway": false,
+        "lanes": 2
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.6,
+            10.905
+          ],
+          [
+            106.602,
+            10.905
+          ]
+        ]
+      },
+      "properties": {
+        "osm_way": 304,
+        "highway": "tertiary",
+        "oneway": false,
+        "lanes": 2
+      }
+    }
+  ]
+}
