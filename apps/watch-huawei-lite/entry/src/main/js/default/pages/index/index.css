@@ -1,0 +1,100 @@
+.root {
+  width: 454px;
+  height: 454px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 28px 24px 20px 24px;
+  background-color: #000000;
+}
+
+.top-row {
+  justify-content: center;
+  align-items: center;
+  height: 26px;
+}
+
+.status-dot {
+  font-size: 18px;
+  color: #b0bec5;
+}
+
+.main-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-around;
+  width: 390px;
+  height: 170px;
+}
+
+.speed-box {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 190px;
+}
+
+.speed-val {
+  font-size: 86px;
+  color: #ffffff;
+  font-weight: bold;
+}
+
+.speed-unit {
+  font-size: 20px;
+  color: #cfd8dc;
+}
+
+.limit-circle {
+  width: 132px;
+  height: 132px;
+  border-radius: 66px;
+  border-width: 10px;
+  border-color: #e53935;
+  background-color: #ffffff;
+  align-items: center;
+  justify-content: center;
+}
+
+.limit-val {
+  font-size: 48px;
+  color: #111111;
+  font-weight: bold;
+}
+
+.next-box {
+  width: 380px;
+  height: 54px;
+  border-radius: 27px;
+  background-color: #1e242b;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 16px;
+}
+
+.next-line {
+  font-size: 24px;
+  color: #ffeb3b;
+}
+
+.badge-box {
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+}
+
+.badge-text {
+  font-size: 20px;
+  color: #90caf9;
+}
+
+.footer {
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+}
+
+.osm-attr {
+  font-size: 16px;
+  color: #78909c;
+}

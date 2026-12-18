@@ -5,11 +5,12 @@ Dữ liệu bản đồ & giao thông đang sử dụng trong pipeline và dữ 
 - OpenStreetMap (tải qua Geofabrik Vietnam): © OpenStreetMap contributors, ODbL 1.0
   https://www.openstreetmap.org/copyright
 
-Thư viện đang sử dụng trong pipeline & kiểm thử:
+Thư viện đang sử dụng trong pipeline, lõi Rust & kiểm thử:
 - pyosmium (osmium): BSD-2-Clause
 - DuckDB: MIT License
 - Shapely: BSD-3-Clause
 - PyYAML, jsonschema, pytest: MIT License
+- Rust crates (`serde`, `serde_json`, `serde_yaml`, `flate2`, `thiserror`, `clap`): MIT OR Apache-2.0
 
 Nguồn dữ liệu huấn luyện dự kiến sử dụng khi triển khai module CV (chưa đưa vào repo):
 - Hugging Face dataset star092304/Traffic-sign-detection-VietNam (CC-BY-4.0)

@@ -1,0 +1,28 @@
+<div class="root" style="background-color: {{ bgColor }};">
+  <div class="top-row">
+    <text class="status-dot">{{ connected ? "● Đang kết nối" : "○ Chờ điện thoại" }}</text>
+  </div>
+
+  <div class="main-row">
+    <div class="speed-box">
+      <text class="speed-val">{{ speedText }}</text>
+      <text class="speed-unit">km/h</text>
+    </div>
+
+    <div class="limit-circle" style="border-color: {{ limitRingColor }};">
+      <text class="limit-val">{{ limitText }}</text>
+    </div>
+  </div>
+
+  <div class="next-box" if="{{ nextLabel !== '' }}">
+    <text class="next-line">{{ nextLabel }} · {{ nextDistanceText }} {{ nextValueText !== '' ? '(' + nextValueText + ')' : '' }}</text>
+  </div>
+
+  <div class="badge-box" if="{{ badgeText !== '' }}">
+    <text class="badge-text">{{ badgeText }}</text>
+  </div>
+
+  <div class="footer">
+    <text class="osm-attr">© OpenStreetMap</text>
+  </div>
+</div>

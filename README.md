@@ -2,7 +2,7 @@
 
 Ứng dụng dẫn đường mã nguồn mở cho ô tô tại Việt Nam, **cảnh báo biển báo và camera giao thông**, chạy trên điện thoại và đồng hồ thông minh (**Huawei Watch**, **Apple Watch**).
 
-> **Trạng thái:** giai đoạn thiết kế. Repo hiện có đặc tả (spec), tài liệu kiến trúc và danh sách việc đầu tiên. Chưa có bản chạy được.
+> **Trạng thái:** đã hoàn thiện nền tảng MVP cho đặc tả (`spec/`), pipeline dữ liệu OSM (`data-pipeline/`), lõi Rust + GPX replay (`core/`, `tools/`), prototype mặt đồng hồ Huawei Lite (`apps/watch-huawei-lite/`), cầu nối Android Wear Engine (`apps/android-wear-bridge/`), tài liệu kiến trúc/pháp lý (`docs/`) và CI. App mobile đầy đủ, Apple Watch và đo đạc trên đồng hồ Huawei vật lý là các bước tiếp theo.
 
 ## Mục tiêu
 
@@ -21,21 +21,25 @@
 
 ```
 roadsense/
-├─ spec/           JSON Schema, bảng tốc độ Thông tư 38/2024, danh mục mã biển QCVN 41
-├─ core/           (sắp có) lõi Rust: map matching, look-ahead, alert engine
-├─ data-pipeline/  (sắp có) Geofabrik PBF -> gói dữ liệu theo tỉnh
-├─ apps/           (sắp có) android, ios, watch-huawei-lite, watch-huawei-smart, watch-apple
-├─ tools/          (sắp có) phát lại GPX, web kiểm duyệt
-├─ docs/           kiến trúc, nguồn dữ liệu
-├─ issues/         10 issue đầu tiên (xem scripts/create-issues.sh)
-└─ scripts/
+├─ spec/                      JSON Schema, bảng tốc độ Thông tư 38/2024, mã biển QCVN 41 & script validate
+├─ core/roadsense-core/       Lõi Rust: map matching, quy tắc tốc độ, look-ahead & alert engine
+├─ data-pipeline/             Đo độ phủ OSM Việt Nam (`osm-completeness`) & đóng gói dữ liệu theo tỉnh (`province-pack`)
+├─ tools/gpx-replay/          CLI phát lại GPX & kiểm định golden tests
+├─ testdata/                  5 kịch bản GPX golden test (cao tốc, quốc lộ, đô thị, camera, mất GPS hầm)
+├─ apps/watch-huawei-lite/    Prototype mặt đồng hồ Huawei Lite Wearable (FA model HML/CSS/JS)
+├─ apps/android-wear-bridge/  Adapter Kotlin cho Huawei Wear Engine (P2P + fallback NOTIFY <= 400 ký tự)
+├─ docs/                      Kiến trúc, nguồn dữ liệu, đối chiếu OSM Wiki/TT38, pháp lý & bảng đo đạc đồng hồ
+├─ .github/workflows/         CI (`ci.yml`) & đo độ phủ OSM hàng tuần (`osm-completeness.yml`)
+├─ issues/ & scripts/         Mô tả issue & script tạo issue ban đầu
+└─ Makefile                   Tập hợp lệnh kiểm thử (`test-spec`, `test-data`, `test-core`, `test-replay`, `test-watch`, `test-all`)
 ```
 
 ## Bắt đầu
 
-- Đọc [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) và [docs/DATA-SOURCES.md](docs/DATA-SOURCES.md).
-- Xem [issues/](issues/) để chọn việc. Các issue có nhãn `good first issue` dành cho người mới.
-- Tạo issue lên GitHub: `./scripts/create-issues.sh` (cần GitHub CLI `gh`).
+- Chạy toàn bộ kiểm thử tự động: `make test-all`
+- Đọc [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DATA-SOURCES.md](docs/DATA-SOURCES.md) và [docs/LEGAL.md](docs/LEGAL.md).
+- Xem [docs/HUAWEI-LITE-BENCHMARK.md](docs/HUAWEI-LITE-BENCHMARK.md) nếu bạn có đồng hồ Huawei thật để đo đạc cho Issue #9.
+- Xem [issues/](issues/) và trang GitHub Issues để chọn việc tiếp theo.
 
 ## Giấy phép
 

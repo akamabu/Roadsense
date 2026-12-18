@@ -22,9 +22,9 @@ Bản nháp v0.1, dựa trên báo cáo nghiên cứu ngày 18/12/2026. Các con
 
 | Nền tảng đồng hồ | Ràng buộc chính | Hệ quả |
 |---|---|---|
-| Huawei WATCH GT / FIT (Lite Wearable) | Chỉ FA model (HML/CSS/JS); không chạy nền (về màn hình chính là bị hủy); không có API bất đồng bộ | Không đặt GPS hay tra cứu trên đồng hồ. Khi app đồng hồ không mở, điện thoại gửi cảnh báo qua kênh thông báo mẫu (tối đa 400 ký tự) |
+| Huawei WATCH GT / FIT (Lite Wearable) | Chỉ FA model (HML/CSS/JS); không chạy nền (về màn hình chính là bị hủy); không có API bất đồng bộ | Không đặt GPS hay tra cứu trên đồng hồ ([`apps/watch-huawei-lite`](../apps/watch-huawei-lite/)). Khi app đồng hồ không mở, bridge [`apps/android-wear-bridge`](../apps/android-wear-bridge/) tự động chuyển cảnh báo `lvl >= 2` sang kênh thông báo mẫu `NOTIFY` (tối đa 400 ký tự) |
 | Huawei WATCH 3/4/5, Ultimate (Smart Wearable) | HarmonyOS Stage Model (ArkTS); có tác vụ nền (`BackgroundMode.LOCATION`) | Có thể làm app đồng hồ đầy đủ hơn, vẫn ưu tiên nhận dữ liệu từ điện thoại |
-| Huawei, kênh Wear Engine | Tin P2P tối đa 1 KB; file tối đa 4 MB; đi qua Huawei Health | Gói tin phải nhỏ hơn 1 KB nhiều lần (hiện ~90 byte) |
+| Huawei, kênh Wear Engine | Tin P2P tối đa 1 KB; file tối đa 4 MB; đi qua Huawei Health | Gói tin thực tế tối đa **90 B** (`spec/examples/`) và **95 B** (`gpx-replay`), dưới mục tiêu < 256 B và giới hạn cứng < 1024 B |
 | Apple Watch | Chạy nền liên tục cần phiên định vị nền (`CLBackgroundActivitySession`); không dùng `HKWorkoutSession` hay `WKExtendedRuntimeSession` để giữ app lái xe chạy nền (dễ bị từ chối duyệt) | iPhone giữ GPS, đẩy cảnh báo sang Smart Stack bằng Live Activities; chỉ bật định vị nền trên đồng hồ khi người dùng mở app |
 | Apple Watch, rung | Mã rung dẫn đường chạy được ở nền chỉ khi có phiên định vị liên tục; cách nhau tối thiểu 100 ms | Dùng ít, đúng lúc |
 
@@ -53,3 +53,4 @@ Bản nháp v0.1, dựa trên báo cáo nghiên cứu ngày 18/12/2026. Các con
 2. Xin quyền `DEVICE_MANAGER` và `NOTIFY` (thời gian duyệt theo tài liệu: 1-2 tuần).
 3. Đăng ký chữ ký SHA-256 của mọi nguồn cài đặt (GitHub Release, AppGallery...) trên AppGallery Connect.
 4. Chạy kiểm tra trước phát hành (pre-release check).
+5. Ghi nhận số liệu đo trên đồng hồ vật lý (HAP, RAM, độ trễ, pin, hành vi tắt màn hình) vào [`docs/HUAWEI-LITE-BENCHMARK.md`](HUAWEI-LITE-BENCHMARK.md) (Issue #9).
