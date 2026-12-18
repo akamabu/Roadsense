@@ -21,7 +21,9 @@ public struct HapticThrottle: Sendable {
     public mutating func evaluate(level: Int, nowSeconds: TimeInterval, locationSessionActive: Bool) -> WatchHapticKind {
         let sinceLast = nowSeconds - lastTriggeredAt
         guard sinceLast >= Self.minimumGapSeconds else {
-            lastLevel = level
+            if level < lastLevel {
+                lastLevel = level
+            }
             return .none
         }
 
