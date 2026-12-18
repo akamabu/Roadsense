@@ -1,0 +1,25 @@
+{
+  "type": "Feature",
+  "geometry": {
+    "type": "Point",
+    "coordinates": [
+      106.824,
+      10.812
+    ]
+  },
+  "properties": {
+    "id": "osm:node/1009",
+    "kind": "toll",
+    "qcvn_code": "IE.472a",
+    "qcvn_version": "41:2024",
+    "value": null,
+    "unit": null,
+    "bearing": 85,
+    "way": {
+      "osm_way": 109,
+      "direction": "forward"
+    },
+    "ends_at": "none",
+    "source": "osm"
+  }
+}

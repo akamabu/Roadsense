@@ -1,46 +1,85 @@
-# Danh mục mã biển theo QCVN 41:2024/BGTVT dùng cho RoadSense.
-# TRẠNG THÁI: BẢN NHÁP từ báo cáo nghiên cứu ngày 18/12/2026.
-# Tất cả mục để status: unverified. Cần đối chiếu từng mã với PDF chính thức (issue #3):
+# Danh mục mã biển theo QCVN 41:2024/BGTVT (ban hành kèm Thông tư 51/2024/TT-BGTVT).
+# Đã đối chiếu trực tiếp với văn bản PDF chính thức (403 trang) ngày 18/12/2026 (Issue #3):
 #   https://datafiles.chinhphu.vn/cpp/files/vbpq/2024/11/51-bgtvt-kem.pdf
-# Dự thảo QCVN 41:2026/BXD sẽ thay thế bản này. Hội đồng thẩm định đồng ý ngày 11/11/2026,
-# việc ký ban hành chính thức chưa được xác minh.
-#
-# Hai mã DP.127 và DP.127d xuất hiện trong báo cáo nhưng chưa rõ ý nghĩa, chưa đưa vào.
+# Lưu ý số trang (`pdf_page`) là chỉ số trang vật lý (1..403) trong tệp PDF nêu trên
+# (bao gồm phần Thông tư 51/2024/TT-BGTVT ở đầu tệp).
+
 meta:
   standard: "QCVN 41:2024/BGTVT"
-  verified: false
+  enacted_by: "Thông tư 51/2024/TT-BGTVT (15/11/2024)"
+  effective: "2025-01-01"
+  pdf_url: "https://datafiles.chinhphu.vn/cpp/files/vbpq/2024/11/51-bgtvt-kem.pdf"
+  verified: true
+  verified_date: "2026-12-18"
+  general_validity_rule:
+    article: "Điều 26"
+    pdf_pages: [22, 23]
+    summary: >
+      Theo khoản 26.8 Điều 26 (trang 23 PDF), các biển P.125, P.126, P.127(a,b,c),
+      P.130, P.131(a,b,c) có hiệu lực đến nơi đường giao nhau tiếp giáp hoặc đến vị trí
+      đặt biển hết cấm (DP.133, DP.134, DP.135, DP.127 [PDF ghi nhầm DP.127d]).
+      Theo khoản 26.9, trừ ngõ/ngách/hẻm hoặc lối ra vào khu đất chỉ có một lối đi chung,
+      qua nút giao phải đặt nhắc lại nếu tiếp tục cấm.
+
+draft_2026:
+  standard: "Dự thảo QCVN 41:2026/BXD"
+  appraisal_status: "19/19 thành viên Hội đồng thẩm định đồng ý ban hành ngày 11/11/2026; ký ban hành chính thức: chưa xác minh"
+  source_url: "https://drvn.gov.vn/en/tin-tuc/hoat-dong-nganh-duong-bo/hoan-thien-quy-chuan-bao-hieu-duong-bo-19-19-thanh-vien-hoi-dong-tham-dinh-dong-y-ban-hanh.html"
+  planned_impacts:
+    - "Cập nhật tên địa danh theo chính quyền 2 cấp và 34 tỉnh/thành phố (từ 01/07/2025)."
+    - "Bổ sung ký hiệu xe điện (EV), chuẩn hóa biển điện tử biến đổi (VMS) và sơn tốc độ kèm biểu tượng xe trên mặt đường."
+    - "Điều chỉnh cự ly đặt biển theo vận tốc khai thác V85, làm rõ hiệu lực biển cấm/hiệu lệnh, cập nhật P.117/W.239b và biển nút giao/dừng khẩn cấp cao tốc."
 
 codes:
-  # Tốc độ
-  - { code: P.127,  kind: speed_limit,     name: "Tốc độ tối đa cho phép",                     osm: "maxspeed=*",              status: unverified }
-  - { code: P.127a, kind: speed_limit,     name: "Tốc độ tối đa cho phép về ban đêm",          osm: "maxspeed:conditional=*",  status: unverified }
-  - { code: P.127b, kind: speed_limit,     name: "Tốc độ tối đa theo làn",                     osm: "maxspeed:lanes=*",        status: unverified }
-  - { code: P.127c, kind: speed_limit,     name: "Tốc độ tối đa theo loại xe từng làn",        osm: "maxspeed:lanes=*",        status: unverified }
-  - { code: DP.134, kind: speed_limit_end, name: "Hết hạn chế tốc độ tối đa",                  osm: "traffic_sign=VN:DP.134",  status: unverified }
-  - { code: DP.135, kind: restriction_end_all, name: "Hết tất cả các lệnh cấm",                 osm: "traffic_sign=VN:DP.135",  status: unverified }
-  # Khu đông dân cư
-  - { code: R.420,  kind: urban_start,     name: "Bắt đầu khu đông dân cư",                    osm: "traffic_sign=VN:R.420",   status: unverified }
-  - { code: R.421,  kind: urban_end,       name: "Hết khu đông dân cư",                        osm: "traffic_sign=VN:R.421",   status: unverified }
-  # Cấm vượt
-  - { code: P.125,  kind: no_overtaking,   name: "Cấm vượt",                                   osm: "overtaking=no",           status: unverified }
-  - { code: P.126,  kind: no_overtaking,   name: "Cấm ô tô tải vượt",                          osm: "overtaking:hgv=no",       status: unverified }
-  - { code: DP.133, kind: no_overtaking_end, name: "Hết cấm vượt",                             osm: "traffic_sign=VN:DP.133",  status: unverified }
-  # Cấm rẽ, quay đầu
-  - { code: P.123a, kind: no_turn,         name: "Cấm rẽ trái",                                osm: "type=restriction",        status: unverified }
-  - { code: P.123b, kind: no_turn,         name: "Cấm rẽ phải",                                osm: "type=restriction",        status: unverified }
-  - { code: P.103b, kind: no_turn,         name: "Cấm ô tô rẽ phải",                           osm: "type=restriction",        status: unverified }
-  - { code: P.103c, kind: no_turn,         name: "Cấm ô tô rẽ trái",                           osm: "type=restriction",        status: unverified }
-  - { code: P.124a, kind: no_u_turn,       name: "Cấm quay đầu (nhóm P.124a-f)",               osm: "type=restriction",        status: unverified }
-  # Tải trọng
-  - { code: P.115,  kind: weight_limit,    name: "Hạn chế trọng tải toàn bộ xe",               osm: "maxweight=*",             status: unverified }
-  - { code: P.116,  kind: weight_limit,    name: "Hạn chế trọng tải trục xe",                  osm: "maxaxleload=*",           status: unverified }
-  - { code: P.106a, kind: weight_limit,    name: "Cấm xe ô tô tải",                            osm: "hgv=no",                  status: unverified }
-  # Dịch vụ trên đường
-  - { code: I.431,  kind: rest_area,       name: "Trạm dừng nghỉ (đường thường)",              osm: "highway=rest_area",       status: unverified }
-  - { code: IE.456a, kind: rest_area,      name: "Khoảng cách, hướng rẽ vào trạm dừng nghỉ cao tốc", osm: "highway=rest_area", status: unverified }
-  - { code: IE.472a, kind: toll,           name: "Chỉ dẫn trạm thu phí trên cao tốc",          osm: "barrier=toll_booth",      status: unverified }
+  # --- Tốc độ ---
+  - { code: P.127,  kind: speed_limit,         name: "Tốc độ tối đa cho phép",                        ends_at: next_intersection, osm: "maxspeed=*",              section: "Phụ lục B mục B.27; Điều 26.8", pdf_page: 89,  status: verified }
+  - { code: P.127a, kind: speed_limit,         name: "Tốc độ tối đa cho phép về ban đêm",             ends_at: end_sign,          osm: "maxspeed:conditional=*",  section: "Phụ lục B mục B.27a",            pdf_page: 91,  status: verified, note: "Có hiệu lực trong khung giờ ghi trên biển (≤ 80 km/h) tới biển R.421 hoặc gặp P.127." }
+  - { code: P.127b, kind: speed_limit,         name: "Biển ghép tốc độ tối đa cho phép trên từng làn đường", ends_at: next_intersection, osm: "maxspeed:lanes=*", section: "Phụ lục B mục B.27b; Điều 26.8", pdf_page: 91, status: verified }
+  - { code: P.127c, kind: speed_limit,         name: "Biển ghép tốc độ tối đa cho phép theo phương tiện, trên từng làn đường", ends_at: next_intersection, osm: "maxspeed:lanes=*", section: "Phụ lục B mục B.27c; Điều 26.8", pdf_page: 92, status: verified }
+  - { code: "R.E,9d", kind: speed_limit,         name: "Hạn chế tốc độ tối đa trong khu vực",           ends_at: end_sign,          osm: "zone:maxspeed=*",         section: "Phụ lục D mục D.19",             pdf_page: 128, status: verified, note: "Hiệu lực toàn khu vực cho tới khi gặp R.E,10d." }
+  - { code: DP.134, kind: speed_limit_end,     name: "Hết tốc độ tối đa cho phép",                    ends_at: none,              osm: "traffic_sign=VN:DP.134",  section: "Phụ lục B mục B.34",             pdf_page: 95,  status: verified, note: "Kết thúc hiệu lực P.127, trở về tốc độ theo Thông tư 38/2024." }
+  - { code: DP.127, kind: speed_limit_end,     name: "Biển hết tốc độ tối đa cho phép theo biển ghép", ends_at: none,             osm: "traffic_sign=VN:DP.127",  section: "Phụ lục B mục B.27d",            pdf_page: 92,  status: verified, note: "Gồm mẫu DP.127a, DP.127b, DP.127c kết thúc P.127(b,c). Lưu ý: Điều 26.8 (trang 23 PDF) in là 'DP.127d' nhưng Phụ lục B không có mã DP.127d — đây là nhầm lẫn đánh máy theo số mục B.27d." }
+  - { code: "R.E,10d", kind: speed_limit_end,  name: "Hết hạn chế tốc độ tối đa trong khu vực",       ends_at: none,              osm: "traffic_sign=VN:R.E,10d", section: "Phụ lục D mục D.20",             pdf_page: 129, status: verified }
+  - { code: DP.135, kind: restriction_end_all, name: "Hết tất cả các lệnh cấm",                       ends_at: none,              osm: "traffic_sign=VN:DP.135",  section: "Phụ lục B mục B.35",             pdf_page: 95,  status: verified, note: "Kết thúc hiệu lực P.121 và các biển P.125 đến P.131(a,b,c)." }
 
-# Camera giám sát: không có mã biển chuẩn trong QCVN 41. Dùng code null.
+  # --- Khu đông dân cư ---
+  - { code: R.420,  kind: urban_start,         name: "Bắt đầu khu đông dân cư",                       ends_at: end_sign,          osm: "traffic_sign=VN:R.420",   section: "Phụ lục D mục D.17",             pdf_page: 127, status: verified, note: "Hiệu lực cho mọi tuyến đường trong khu đông dân cư tới vị trí R.421." }
+  - { code: R.421,  kind: urban_end,           name: "Hết khu đông dân cư",                           ends_at: none,              osm: "traffic_sign=VN:R.421",   section: "Phụ lục D mục D.18",             pdf_page: 127, status: verified }
+
+  # --- Cấm vượt ---
+  - { code: P.125,  kind: no_overtaking,       name: "Cấm vượt",                                      ends_at: next_intersection, osm: "overtaking=no",           section: "Phụ lục B mục B.25; Điều 26.8",  pdf_page: 88,  status: verified, note: "Cấm xe cơ giới vượt nhau (được vượt xe máy 2 bánh, xe gắn máy). PDF mục B.25c viết nhầm P.133/P.135 thay vì DP.133/DP.135." }
+  - { code: P.126,  kind: no_overtaking,       name: "Cấm xe ô tô tải vượt",                          ends_at: next_intersection, osm: "overtaking:hgv=no",       section: "Phụ lục B mục B.26; Điều 26.8",  pdf_page: 88,  status: verified }
+  - { code: DP.133, kind: no_overtaking_end,   name: "Hết cấm vượt",                                  ends_at: none,              osm: "traffic_sign=VN:DP.133",  section: "Phụ lục B mục B.33",             pdf_page: 95,  status: verified, note: "Kết thúc hiệu lực P.125 và P.126." }
+
+  # --- Cấm rẽ, quay đầu ---
+  - { code: P.123a, kind: no_turn,             name: "Cấm rẽ trái",                                   ends_at: none,              osm: "type=restriction",        section: "Phụ lục B mục B.23; Điều 26.6",  pdf_page: 87,  status: verified, note: "Không có giá trị cấm quay đầu xe." }
+  - { code: P.123b, kind: no_turn,             name: "Cấm rẽ phải",                                   ends_at: none,              osm: "type=restriction",        section: "Phụ lục B mục B.23; Điều 26.6",  pdf_page: 87,  status: verified, note: "Không có giá trị cấm quay đầu xe." }
+  - { code: P.103b, kind: no_turn,             name: "Cấm xe ô tô rẽ phải",                           ends_at: none,              osm: "type=restriction",        section: "Phụ lục B mục B.3",              pdf_page: 80,  status: verified }
+  - { code: P.103c, kind: no_turn,             name: "Cấm xe ô tô rẽ trái",                           ends_at: none,              osm: "type=restriction",        section: "Phụ lục B mục B.3",              pdf_page: 80,  status: verified }
+  - { code: P.124a, kind: no_u_turn,           name: "Cấm quay đầu xe",                               ends_at: none,              osm: "type=restriction",        section: "Phụ lục B mục B.24; Điều 26.7",  pdf_page: 88,  status: verified, note: "Nhóm P.124 gồm a..f (P.124b: Cấm ô tô quay đầu; P.124c/d: Cấm rẽ trái/phải và quay đầu; P.124e/f: Cấm ô tô rẽ trái/phải và quay đầu)." }
+
+  # --- Tải trọng ---
+  - { code: P.115,  kind: weight_limit,        name: "Hạn chế trọng tải toàn bộ xe",                  ends_at: none,              osm: "maxweight=*",             section: "Phụ lục B mục B.15; Điều 26.3",  pdf_page: 85,  status: verified }
+  - { code: P.116,  kind: weight_limit,        name: "Hạn chế tải trọng trên trục xe",                ends_at: none,              osm: "maxaxleload=*",           section: "Phụ lục B mục B.16; Điều 26.3",  pdf_page: 85,  status: verified }
+  - { code: P.106a, kind: weight_limit,        name: "Cấm xe ô tô tải",                               ends_at: none,              osm: "hgv=no",                  section: "Phụ lục B mục B.6; Điều 26.3",   pdf_page: 81,  status: verified }
+  - { code: P.106b, kind: weight_limit,        name: "Cấm xe ô tô tải có khối lượng chuyên chở vượt quá giá trị nhất định", ends_at: none, osm: "hgv:conditional=*", section: "Phụ lục B mục B.6; Điều 26.3", pdf_page: 81, status: verified }
+
+  # --- Dịch vụ & cao tốc ---
+  - { code: I.431,  kind: rest_area,           name: "Trạm dừng nghỉ",                                ends_at: none,              osm: "highway=rest_area",       section: "Phụ lục E mục E.33",             pdf_page: 140, status: verified }
+  - { code: IE.456a, kind: rest_area,          name: "Chỉ dẫn khoảng cách đến trạm dừng nghỉ trên cao tốc", ends_at: none,       osm: "highway=rest_area",       section: "Điều 47.7.2 (cùng IE.456b, IE.456c)", pdf_page: 49, status: verified }
+  - { code: IE.472a, kind: toll,               name: "Chỉ dẫn khoảng cách đến trạm thu phí trên cao tốc", ends_at: none,          osm: "barrier=toll_booth",      section: "Điều 47.23 (nhóm IE.472 a..e)",  pdf_page: 59,  status: verified, note: "Bảng mục 46 trang 38 PDF liệt kê nhóm IE.472(a,b,c,d,e) cho khoảng cách, trạm thu phí, thu phí không dừng, rút thẻ, thu phí." }
+
+# Biển phụ liên quan (Phụ lục F) dùng để giới hạn đối tượng, thời gian hoặc thuyết minh biển chính.
+supplementary_codes:
+  - { code: S.505a, name: "Loại xe",                          section: "Phụ lục F mục F.5",  pdf_page: 152, status: verified }
+  - { code: S.505b, name: "Loại xe hạn chế qua cầu",          section: "Phụ lục F mục F.6",  pdf_page: 152, status: verified }
+  - { code: S.505c, name: "Tải trọng trục hạn chế qua cầu",   section: "Phụ lục F mục F.7",  pdf_page: 153, status: verified }
+  - { code: S.508a, name: "Biểu thị thời gian (nhóm S.508a,b)", section: "Phụ lục F mục F.10", pdf_page: 154, status: verified }
+  - { code: S.509a, name: "Thuyết minh biển chính (nhóm S.509a,b và vận dụng khác)", section: "Phụ lục F mục F.11", pdf_page: 154, status: verified, note: "Điểm c mục F.11 (trang 155 PDF) cho phép vận dụng viết thuyết minh phù hợp." }
+
+# Camera giám sát tốc độ / phạt nguội:
+# Đã quét toàn bộ 403 trang PDF QCVN 41:2024/BGTVT (từ khóa camera, giám sát, phạt nguội, ghi hình):
+# KHÔNG có mã biển chuẩn riêng. Địa phương thường gắn biển thuyết minh chữ riêng hoặc vận dụng S.509.
 no_standard_code:
-  - { kind: speed_camera,         osm: "highway=speed_camera + Relation:enforcement (enforcement=maxspeed)" }
-  - { kind: average_speed_camera, osm: "Relation:enforcement (enforcement=average_speed)" }
+  - { kind: speed_camera,         osm: "highway=speed_camera + Relation:enforcement (enforcement=maxspeed)", verified_absent_in_qcvn: true }
+  - { kind: average_speed_camera, osm: "Relation:enforcement (enforcement=average_speed)", verified_absent_in_qcvn: true }

@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "geometry": {
+    "type": "Point",
+    "coordinates": [
+      106.7,
+      10.77
+    ]
+  },
+  "properties": {
+    "id": "osm:node/9003",
+    "kind": "speed_limit",
+    "qcvn_code": "INVALID-99",
+    "source": "osm"
+  }
+}

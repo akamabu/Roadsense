@@ -1,0 +1,32 @@
+{
+  "type": "Feature",
+  "geometry": {
+    "type": "Point",
+    "coordinates": [
+      104.991,
+      21.715
+    ]
+  },
+  "properties": {
+    "id": "osm:node/1005",
+    "kind": "no_overtaking",
+    "qcvn_code": "P.125",
+    "qcvn_version": "41:2024",
+    "value": null,
+    "unit": null,
+    "applies_to": {
+      "vehicles": [
+        "car_light",
+        "heavy",
+        "bus_tractor_special"
+      ]
+    },
+    "bearing": 310,
+    "way": {
+      "osm_way": 105,
+      "direction": "forward"
+    },
+    "ends_at": "next_intersection",
+    "source": "survey"
+  }
+}

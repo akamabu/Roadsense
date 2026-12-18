@@ -1,0 +1,23 @@
+{
+  "type": "Feature",
+  "geometry": {
+    "type": "Point",
+    "coordinates": [
+      105.912,
+      21.011
+    ]
+  },
+  "properties": {
+    "id": "osm:node/1014",
+    "kind": "restriction_end_all",
+    "qcvn_code": "DP.135",
+    "qcvn_version": "41:2024",
+    "bearing": 90,
+    "way": {
+      "osm_way": 114,
+      "direction": "forward"
+    },
+    "ends_at": "none",
+    "source": "osm"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "type": "Feature",
+  "geometry": {
+    "type": "Point",
+    "coordinates": [
+      106.701,
+      10.785
+    ]
+  },
+  "properties": {
+    "id": "osm:relation/2012",
+    "kind": "no_u_turn",
+    "qcvn_code": "P.124a",
+    "qcvn_version": "41:2024",
+    "bearing": 180,
+    "way": {
+      "osm_way": 112,
+      "direction": "forward"
+    },
+    "ends_at": "none",
+    "source": "osm"
+  }
+}

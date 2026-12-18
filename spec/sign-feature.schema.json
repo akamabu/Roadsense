@@ -1,22 +1,24 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/akamabu/Roadsense/spec/sign-feature.schema.json",
-  "title": "RoadSense sign feature",
-  "description": "Một biển báo, camera hoặc điểm cảnh báo trên đường, dạng GeoJSON Feature. Bản nháp v0.1.",
+  "title": "RoadSense sign feature (v1.0.0)",
+  "description": "Một biển báo, camera hoặc điểm cảnh báo trên đường, dạng GeoJSON Feature. Phiên bản 1.0.0.",
   "type": "object",
   "required": ["type", "geometry", "properties"],
+  "additionalProperties": false,
   "properties": {
     "type": { "const": "Feature" },
     "geometry": {
       "type": "object",
       "required": ["type", "coordinates"],
+      "additionalProperties": false,
       "properties": {
         "type": { "const": "Point" },
         "coordinates": {
           "type": "array",
           "prefixItems": [
-            { "type": "number", "minimum": 102, "maximum": 118, "description": "Kinh độ (lon)" },
-            { "type": "number", "minimum": 8, "maximum": 24, "description": "Vĩ độ (lat)" }
+            { "type": "number", "minimum": 102, "maximum": 118, "description": "Kinh độ (lon) phạm vi Việt Nam" },
+            { "type": "number", "minimum": 8, "maximum": 24, "description": "Vĩ độ (lat) phạm vi Việt Nam" }
           ],
           "items": false,
           "minItems": 2,
@@ -47,10 +49,10 @@
         },
         "qcvn_code": {
           "type": ["string", "null"],
-          "pattern": "^[A-Z]{1,3}\\.[0-9]{3}[a-z]?$",
-          "description": "Mã biển theo QCVN 41, null nếu không có mã chuẩn (ví dụ camera)"
+          "pattern": "^(?:[A-Z]{1,3}\\.[0-9]{3}[a-z]?|[RS]\\.[A-Z],[0-9]{1,2}[a-z]?)$",
+          "description": "Mã biển theo QCVN 41 (ví dụ P.127, R.420, R.E,9d, IE.456a), null nếu không có mã chuẩn (camera)"
         },
-        "qcvn_version": { "type": "string", "examples": ["41:2024"] },
+        "qcvn_version": { "type": "string", "examples": ["41:2024", "41:2026"] },
         "value": { "type": ["number", "null"], "description": "Giá trị số trên biển (tốc độ, trọng tải...)" },
         "unit": { "enum": ["km/h", "t", "m", null] },
         "applies_to": {
@@ -59,12 +61,46 @@
           "properties": {
             "vehicles": {
               "type": "array",
-              "items": { "enum": ["all", "car", "bus", "truck", "truck_heavy", "tractor_trailer", "motorcycle", "special"] },
+              "items": {
+                "enum": [
+                  "all", "car", "bus", "truck", "truck_heavy", "tractor_trailer", "motorcycle", "special",
+                  "car_light", "heavy", "bus_tractor_special", "trailer_tank_mixer", "moped",
+                  "four_wheel_passenger", "four_wheel_cargo"
+                ]
+              },
               "minItems": 1,
               "uniqueItems": true
             },
             "lanes": { "type": ["array", "null"], "items": { "type": "integer", "minimum": 1 } },
             "time": { "type": ["string", "null"], "description": "Khung giờ theo cú pháp opening_hours của OSM, ví dụ 22:00-05:00" }
+          }
+        },
+        "supplementary_signs": {
+          "type": "array",
+          "description": "Danh sách biển phụ đi kèm theo QCVN 41 (S.505, S.508, S.509...)",
+          "items": {
+            "type": "object",
+            "required": ["code"],
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "pattern": "^[S]\\.[A-Z0-9,\\.a-z]+$"
+              },
+              "text": { "type": ["string", "null"], "maxLength": 200 }
+            }
+          }
+        },
+        "section": {
+          "type": ["object", "null"],
+          "description": "Thông tin đoạn đo tốc độ trung bình cho average_speed_camera",
+          "required": ["section_id", "role"],
+          "additionalProperties": false,
+          "properties": {
+            "section_id": { "type": "string", "minLength": 1 },
+            "role": { "enum": ["start", "end"] },
+            "pair_id": { "type": ["string", "null"] },
+            "length_m": { "type": ["number", "null"], "minimum": 1 }
           }
         },
         "bearing": { "type": ["integer", "null"], "minimum": 0, "maximum": 359, "description": "Hướng người lái nhìn thấy biển, độ so với hướng Bắc" },

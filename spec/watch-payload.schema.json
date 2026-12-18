@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/akamabu/Roadsense/spec/watch-payload.schema.json",
-  "title": "RoadSense watch payload",
-  "description": "Gói tin điện thoại gửi sang đồng hồ. Phải luôn nhỏ hơn 1 KB (giới hạn tin nhắn P2P của Huawei Wear Engine). Bản nháp v0.1.",
+  "title": "RoadSense watch payload (v1.0.0)",
+  "description": "Gói tin điện thoại gửi sang đồng hồ. Phải luôn nhỏ hơn 1 KB (giới hạn tin nhắn P2P của Huawei Wear Engine), mục tiêu < 256 byte. Phiên bản 1.0.0.",
   "type": "object",
   "required": ["v", "spd", "lvl"],
   "additionalProperties": false,
@@ -10,6 +10,8 @@
     "v": { "const": 1, "description": "Phiên bản giao thức" },
     "spd": { "type": "integer", "minimum": 0, "maximum": 250, "description": "Tốc độ hiện tại, km/h" },
     "lim": { "type": ["integer", "null"], "minimum": 5, "maximum": 120, "description": "Tốc độ tối đa của đoạn đường hiện tại, km/h" },
+    "urb": { "type": "boolean", "description": "Đang trong khu đông dân cư (R.420)" },
+    "ovt": { "type": "boolean", "description": "Đang trong đoạn cấm vượt (P.125/P.126)" },
     "nxt": {
       "type": ["object", "null"],
       "description": "Điểm cảnh báo sắp tới",

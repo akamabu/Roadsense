@@ -1,0 +1,31 @@
+{
+  "type": "Feature",
+  "geometry": {
+    "type": "Point",
+    "coordinates": [
+      106.351,
+      10.952
+    ]
+  },
+  "properties": {
+    "id": "osm:node/1003",
+    "kind": "urban_start",
+    "qcvn_code": "R.420",
+    "qcvn_version": "41:2024",
+    "value": null,
+    "unit": null,
+    "applies_to": {
+      "vehicles": [
+        "all"
+      ]
+    },
+    "bearing": 135,
+    "way": {
+      "osm_way": 103,
+      "direction": "forward"
+    },
+    "ends_at": "end_sign",
+    "source": "osm",
+    "confidence": 0.95
+  }
+}

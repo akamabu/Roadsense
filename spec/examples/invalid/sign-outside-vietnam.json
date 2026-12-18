@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "geometry": {
+    "type": "Point",
+    "coordinates": [
+      13.405,
+      52.52
+    ]
+  },
+  "properties": {
+    "id": "osm:node/9001",
+    "kind": "speed_limit",
+    "source": "osm"
+  }
+}

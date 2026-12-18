@@ -1,0 +1,25 @@
+{
+  "type": "Feature",
+  "geometry": {
+    "type": "Point",
+    "coordinates": [
+      104.982,
+      21.729
+    ]
+  },
+  "properties": {
+    "id": "osm:node/1006",
+    "kind": "no_overtaking_end",
+    "qcvn_code": "DP.133",
+    "qcvn_version": "41:2024",
+    "value": null,
+    "unit": null,
+    "bearing": 310,
+    "way": {
+      "osm_way": 106,
+      "direction": "forward"
+    },
+    "ends_at": "none",
+    "source": "survey"
+  }
+}

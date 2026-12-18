@@ -1,14 +1,22 @@
 RoadSense
 Copyright (c) 2026 RoadSense contributors
 
-Dữ liệu bản đồ: © OpenStreetMap contributors, ODbL 1.0
-https://www.openstreetmap.org/copyright
+Dữ liệu bản đồ & giao thông đang sử dụng trong pipeline và dữ liệu mẫu:
+- OpenStreetMap (tải qua Geofabrik Vietnam): © OpenStreetMap contributors, ODbL 1.0
+  https://www.openstreetmap.org/copyright
 
-Nguồn dự kiến sử dụng (cập nhật file này khi thực sự đưa vào repo):
-- Hugging Face dataset star092304/Traffic-sign-detection-VietNam, CC-BY-4.0 (dữ liệu huấn luyện nhận diện biển)
-- Hugging Face dataset NghiMe/vietspeedyolo, MIT (ảnh biển R.420/R.421)
-- Mapillary: ảnh CC BY-SA 4.0, dùng để đối chiếu và đóng góp vào OSM theo điều khoản của Mapillary
+Thư viện đang sử dụng trong pipeline & kiểm thử:
+- pyosmium (osmium): BSD-2-Clause
+- DuckDB: MIT License
+- Shapely: BSD-3-Clause
+- PyYAML, jsonschema, pytest: MIT License
+
+Nguồn dữ liệu huấn luyện dự kiến sử dụng khi triển khai module CV (chưa đưa vào repo):
+- Hugging Face dataset star092304/Traffic-sign-detection-VietNam (CC-BY-4.0)
+- Hugging Face dataset NghiMe/vietspeedyolo (MIT)
+- Mapillary imagery (CC BY-SA 4.0, dùng đối chiếu và đóng góp vào OSM theo điều khoản Mapillary)
 
 Tham khảo thiết kế (không sao chép mã):
 - Ferrostar (BSD-3-Clause), SrednaBG (MIT), Organic Maps/CoMaps (Apache-2.0)
 Không dùng mã từ dự án GPL (OsmAnd, StreetComplete, Velociraptor) để giữ giấy phép MIT.
+Xem chi tiết rà soát pháp lý tại docs/LEGAL.md.

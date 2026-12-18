@@ -1,0 +1,14 @@
+{
+  "type": "Feature",
+  "geometry": {
+    "type": "Point",
+    "coordinates": [
+      106.7,
+      10.77
+    ]
+  },
+  "properties": {
+    "id": "osm:node/9004",
+    "kind": "speed_limit"
+  }
+}

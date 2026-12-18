@@ -1,0 +1,31 @@
+{
+  "type": "Feature",
+  "geometry": {
+    "type": "Point",
+    "coordinates": [
+      106.012,
+      20.654
+    ]
+  },
+  "properties": {
+    "id": "osm:node/1007",
+    "kind": "average_speed_camera",
+    "qcvn_code": null,
+    "value": 120,
+    "unit": "km/h",
+    "section": {
+      "section_id": "ct01-pvcg-01",
+      "role": "start",
+      "pair_id": "osm:node/1008",
+      "length_m": 15200
+    },
+    "bearing": 175,
+    "way": {
+      "osm_way": 107,
+      "direction": "forward"
+    },
+    "ends_at": "end_sign",
+    "source": "osm",
+    "confidence": 0.9
+  }
+}

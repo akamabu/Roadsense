@@ -1,46 +1,80 @@
-# Tốc độ tối đa mặc định khi không có biển báo hoặc tag maxspeed.
-# Nguồn: Thông tư 38/2024/TT-BGTVT (hiệu lực 01/01/2025).
+# Tốc độ tối đa mặc định và khoảng cách an toàn khi không có biển báo hoặc tag maxspeed.
+# Đã đối chiếu trực tiếp toàn văn Thông tư 38/2024/TT-BGTVT ngày 18/12/2026 (Issue #2).
 #
-# TRẠNG THÁI: BẢN NHÁP từ báo cáo nghiên cứu ngày 18/12/2026.
-# CHƯA đối chiếu với văn bản gốc. Xem issue #2 trước khi dùng trong sản phẩm.
-# Lưu ý: trang OSM Wiki "OSM tags for routing/Maxspeed" mục Việt Nam được cho là
-# sai/lỗi thời so với Thông tư này. Không sao chép từ đó.
+# Lưu ý: Trang OSM Wiki "OSM tags for routing/Maxspeed" mục Việt Nam hiện bị sai/lỗi thời
+# (ghi ngược tốc độ xe tải nhẹ và xe tải > 3,5 tấn so với Bảng 2 Điều 6). Xem docs/OSM-WIKI-MAXSPEED-DISCREPANCY.md.
+
 meta:
   source: "Thông tư 38/2024/TT-BGTVT"
+  enacted: "2024-11-15"
   effective: "2025-01-01"
-  verified: false
-  note: "Đang có dự thảo sửa đổi (11/2026). Theo dõi trước khi chốt."
+  amended_authority_by: "Điều 26 Thông tư 09/2025/TT-BXD (hiệu lực 01/07/2025, cập nhật thẩm quyền chính quyền 2 cấp)"
+  source_url: "https://www.atld.vn/law/3364/content"
+  verified: true
+  verified_date: "2026-12-18"
+  note: >
+    Đang có Dự thảo Thông tư sửa đổi, bổ sung Thông tư 38/2024/TT-BGTVT (lấy ý kiến
+    10/11–19/11/2026, dự kiến áp dụng trong năm 2027).
 
 vehicle_classes:
-  car_light: "Ô tô chở người đến 28 chỗ (không kể người lái, trừ xe buýt); ô tô tải trọng tải không quá 3,5 tấn"
-  heavy: "Ô tô chở người trên 28 chỗ (trừ xe buýt); ô tô tải trọng tải trên 3,5 tấn (trừ ô tô xi-téc)"
-  bus_tractor_special: "Xe buýt; ô tô đầu kéo sơ-mi rơ-moóc (trừ xi-téc); mô tô; ô tô chuyên dùng"
-  trailer_tank_mixer: "Ô tô kéo rơ-moóc, kéo xe khác; ô tô trộn vữa, trộn bê tông; ô tô xi-téc"
-  moped: "Xe gắn máy, xe máy chuyên dùng"
+  car_light: "Xe ô tô chở người đến 28 chỗ không kể chỗ của người lái xe (trừ xe buýt); ô tô tải có trọng tải không lớn hơn 3,5 tấn"
+  heavy: "Xe ô tô chở người trên 28 chỗ không kể chỗ người lái xe (trừ xe buýt); ô tô tải có trọng tải trên 3,5 tấn (trừ ô tô xi téc)"
+  bus_tractor_special: "Xe buýt; ô tô đầu kéo kéo sơ mi rơ moóc (trừ ô tô đầu kéo kéo sơ mi rơ moóc xi téc); xe mô tô; ô tô chuyên dùng (trừ ô tô trộn vữa, ô tô trộn bê tông lưu động)"
+  trailer_tank_mixer: "Ô tô kéo rơ moóc; ô tô kéo xe khác; ô tô trộn vữa, ô tô trộn bê tông lưu động, ô tô xi téc, ô tô đầu kéo kéo sơ mi rơ moóc xi téc, ô tô kéo theo rơ moóc xi téc"
+  moped: "Xe máy chuyên dùng, xe gắn máy và các loại xe tương tự"
+  four_wheel_passenger: "Xe chở người bốn bánh có gắn động cơ (khi hoạt động trong phạm vi và thời gian cho phép)"
+  four_wheel_cargo: "Xe chở hàng bốn bánh có gắn động cơ (khi hoạt động trong phạm vi và thời gian cho phép)"
 
-# Trong khu đông dân cư (trừ đường cao tốc)
+# Điều 6 khoản 1 (Bảng 1): Trong khu vực đông dân cư (trừ đường cao tốc, Điều 7 và Điều 8)
 urban:
-  dual_or_oneway_multilane: 60     # đường đôi (có dải phân cách giữa); đường một chiều từ 2 làn cơ giới trở lên
-  two_way_or_oneway_single: 50     # đường hai chiều; đường một chiều 1 làn cơ giới
+  article: "Điều 6 khoản 1 Bảng 1"
+  dual_or_oneway_multilane: 60     # Đường đôi (có dải phân cách giữa); đường một chiều có từ 2 làn xe cơ giới trở lên
+  two_way_or_oneway_single: 50     # Đường hai chiều; đường một chiều có 1 làn xe cơ giới
 
-# Ngoài khu đông dân cư (trừ đường cao tốc)
+# Điều 6 khoản 2 (Bảng 2): Ngoài khu vực đông dân cư (trừ đường cao tốc, Điều 7 và Điều 8)
 rural:
+  article: "Điều 6 khoản 2 Bảng 2"
   car_light:           { dual_or_oneway_multilane: 90, two_way_or_oneway_single: 80 }
   heavy:               { dual_or_oneway_multilane: 80, two_way_or_oneway_single: 70 }
   bus_tractor_special: { dual_or_oneway_multilane: 70, two_way_or_oneway_single: 60 }
   trailer_tank_mixer:  { dual_or_oneway_multilane: 60, two_way_or_oneway_single: 50 }
 
+# Điều 9: Đường cao tốc (tối đa chung theo pháp quy; tuyến cụ thể theo biển báo P.127/phương án tổ chức giao thông)
 motorway:
+  article: "Điều 9 khoản 2 và khoản 3"
   max: 120
   min: 60
-  note: "Trừ trường hợp tốc độ thiết kế 60 km/h. Một số loại xe có thể bị hạn chế thấp hơn, cần đối chiếu."
+  note: >
+    Trừ trường hợp đường cao tốc có tốc độ thiết kế 60 km/h thì tốc độ tối thiểu
+    theo phương án tổ chức giao thông được phê duyệt. Các xe không đủ điều kiện lưu thông
+    trên cao tốc (moped, xe 4 bánh gắn động cơ theo Điều 7, Điều 8) không có tốc độ mặc định trên cao tốc.
 
+# Điều 7: Xe máy chuyên dùng, xe gắn máy và các loại xe tương tự (trừ đường cao tốc)
 moped:
+  article: "Điều 7"
   max: 40
 
-# Khoảng cách an toàn tối thiểu theo tốc độ V (km/h), mét.
+# Điều 8: Xe bốn bánh có gắn động cơ (trừ đường cao tốc)
+four_wheel_motorized:
+  article: "Điều 8 khoản 1 và khoản 2"
+  passenger: 30
+  cargo: 50
+
+# Điều 11 khoản 2 (Bảng 3): Khoảng cách an toàn tối thiểu trong điều kiện mặt đường khô ráo (mét)
 safe_distance:
-  - { v_max: 60,  meters: 35 }
-  - { v_max: 80,  meters: 55 }
-  - { v_max: 100, meters: 70 }
-  - { v_max: 120, meters: 100 }
+  article: "Điều 11 khoản 2 điểm a Bảng 3"
+  rules:
+    - { v_min_exclusive: 0,   v_max_inclusive: 60,  meters: 35, exact_at_only: 60, note: "Dưới 60 km/h chủ động giữ khoảng cách phù hợp theo mật độ giao thông." }
+    - { v_min_exclusive: 60,  v_max_inclusive: 80,  meters: 55 }
+    - { v_min_exclusive: 80,  v_max_inclusive: 100, meters: 70 }
+    - { v_min_exclusive: 100, v_max_inclusive: 120, meters: 100 }
+
+draft_amendment_2026_11:
+  source_url: "https://thuvienphapluat.vn/phap-luat/ho-tro-phap-luat/de-xuat-quy-dinh-toc-do-toi-da-xe-co-gioi-tai-du-thao-thong-tu-sua-doi-thong-tu-382024tt-bgtvt-ra-s-303092.html"
+  status: "Dự thảo lấy ý kiến 10/11–19/11/2026, dự kiến áp dụng trong năm 2027 (chưa ban hành chính thức tại 18/12/2026)"
+  key_proposals:
+    - "Đường cấp nội bộ đô thị (QCVN 07-4:2023/BXD): ≤ 40 km/h (đường phân khu vực) và ≤ 30 km/h (đường cấp nội bộ khác)."
+    - "Ngoài đô thị: tách riêng xe khách giường nằm sang nhóm 70 / 60 km/h (cùng xe buýt, đầu kéo)."
+    - "Đường cấp thấp (cấp IV–VI, giao thông nông thôn A–D) qua đèo dốc/tầm nhìn hạn chế: không quá 60 km/h."
+    - "Cao tốc chưa có làn dừng khẩn cấp liên tục: tối đa ≤ 90 km/h."
+    - "Cao tốc theo loại xe: xe 28–45 chỗ không quá 100 km/h; xe khách giường nằm và các xe khác (trừ xe ≤ 45 chỗ và tải ≤ 3,5 tấn) không quá 90 km/h."

@@ -1,0 +1,42 @@
+{
+  "type": "Feature",
+  "geometry": {
+    "type": "Point",
+    "coordinates": [
+      106.6602,
+      10.7626
+    ]
+  },
+  "properties": {
+    "id": "osm:node/1001",
+    "kind": "speed_limit",
+    "qcvn_code": "P.127a",
+    "qcvn_version": "41:2024",
+    "value": 80,
+    "unit": "km/h",
+    "applies_to": {
+      "vehicles": [
+        "car_light"
+      ],
+      "lanes": null,
+      "time": "22:00-05:00"
+    },
+    "supplementary_signs": [
+      {
+        "code": "S.508a",
+        "text": "22h00 - 05h00"
+      }
+    ],
+    "bearing": 45,
+    "bearing_tol": 45,
+    "way": {
+      "osm_way": 101,
+      "direction": "forward"
+    },
+    "ends_at": "end_sign",
+    "source": "mapillary",
+    "confidence": 0.85,
+    "verified_by": 2,
+    "last_verified": "2026-12-18"
+  }
+}

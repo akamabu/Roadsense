@@ -1,0 +1,25 @@
+{
+  "type": "Feature",
+  "geometry": {
+    "type": "Point",
+    "coordinates": [
+      106.721,
+      10.728
+    ]
+  },
+  "properties": {
+    "id": "mapillary:mly-3001",
+    "kind": "speed_limit",
+    "qcvn_code": "R.E,9d",
+    "qcvn_version": "41:2024",
+    "value": 40,
+    "unit": "km/h",
+    "bearing": 120,
+    "way": {
+      "osm_way": 115,
+      "direction": "forward"
+    },
+    "ends_at": "end_sign",
+    "source": "mapillary"
+  }
+}

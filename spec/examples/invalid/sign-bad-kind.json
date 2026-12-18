@@ -1,0 +1,15 @@
+{
+  "type": "Feature",
+  "geometry": {
+    "type": "Point",
+    "coordinates": [
+      106.7,
+      10.77
+    ]
+  },
+  "properties": {
+    "id": "osm:node/9002",
+    "kind": "unknown_sign",
+    "source": "osm"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "type": "Feature",
+  "geometry": {
+    "type": "Point",
+    "coordinates": [
+      105.812,
+      20.991
+    ]
+  },
+  "properties": {
+    "id": "osm:node/1013",
+    "kind": "weight_limit",
+    "qcvn_code": "P.115",
+    "qcvn_version": "41:2024",
+    "value": 10,
+    "unit": "t",
+    "applies_to": {
+      "vehicles": [
+        "heavy",
+        "trailer_tank_mixer"
+      ]
+    },
+    "bearing": 270,
+    "way": {
+      "osm_way": 113,
+      "direction": "both"
+    },
+    "ends_at": "none",
+    "source": "official"
+  }
+}
