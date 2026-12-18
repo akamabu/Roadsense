@@ -9,4 +9,8 @@
     <string name="foreground_channel_name">RoadSense Lái tự do</string>
     <string name="foreground_notif_title">RoadSense đang theo dõi lộ trình</string>
     <string name="foreground_notif_body">Đang cảnh báo tốc độ và biển báo theo vị trí GPS.</string>
+    <string name="btn_mirror_hud">HUD Kính lái</string>
+    <string name="btn_quiet_family">Gia đình ngủ</string>
+    <string name="btn_wet_road">Đường trơn</string>
+    <string name="btn_quick_pin">Ghim 1 chạm</string>
 </resources>

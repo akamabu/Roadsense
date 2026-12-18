@@ -57,6 +57,24 @@ int32_t roadsense_engine_set_vehicle(
 );
 
 /**
+ * Cập nhật làn xe hiện tại (1..=8), truyền <= 0 để xóa lọc theo làn.
+ * Trả về 0 nếu thành công, -1 nếu handle NULL hoặc làn > 8.
+ */
+int32_t roadsense_engine_set_lane(
+    RoadSenseHandle *handle,
+    int32_t lane
+);
+
+/**
+ * Bật/tắt chế độ mặt đường trơn/mưa (+30% cự ly an toàn và cảnh báo nhả ga sớm hơn).
+ * Trả về 0 nếu thành công, -1 nếu handle NULL.
+ */
+int32_t roadsense_engine_set_wet_road(
+    RoadSenseHandle *handle,
+    bool wet_road
+);
+
+/**
  * Xử lý một điểm GPS và trả về JSON chứa state, upcoming, alert, watch_payload_minified, watch_payload_bytes.
  * Người gọi PHẢI giải phóng chuỗi trả về bằng `roadsense_string_free`. Trả về NULL nếu handle NULL.
  */
@@ -79,6 +97,15 @@ int32_t roadsense_default_speed_limit_kmh(
     const char *vehicle_class,
     const char *road_type,
     bool in_urban
+);
+
+/**
+ * Tra cứu cự ly an toàn tối thiểu (mét) theo Điều 11 Thông tư 38/2024/TT-BGTVT.
+ * Trả về -1 nếu tốc độ < 60 km/h hoặc ngoài phạm vi bảng quy tắc.
+ */
+int32_t roadsense_safe_distance_m(
+    uint16_t speed_kmh,
+    bool wet_road
 );
 
 /**

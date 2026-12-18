@@ -134,6 +134,28 @@ export function formatWatchViewState(payload, prevLvl, nowMs, lastVibrateMs) {
     vibrateMode = "short";
   }
 
+  var nextKind = payload.nxt ? payload.nxt.k : null;
+  var hapticAlphabet = "none";
+  var vibrateSequenceMs = [];
+  if (vibrateMode === "long") {
+    hapticAlphabet = "overspeed_double";
+    vibrateSequenceMs = [220, 90, 220];
+  } else if (vibrateMode === "short") {
+    if (nextKind === "cam" || nextKind === "avg") {
+      hapticAlphabet = "camera_triple";
+      vibrateSequenceMs = [80, 60, 80, 60, 80];
+    } else {
+      hapticAlphabet = "speed_step_down";
+      vibrateSequenceMs = [120, 70, 80];
+    }
+  } else if (
+    (lvl <= 1 && prevLvl >= 2) ||
+    (lvl === 1 && prevLvl < 1 && (nextKind === "urb_e" || nextKind === "ovt_e"))
+  ) {
+    hapticAlphabet = "soft_single";
+    vibrateSequenceMs = [60];
+  }
+
   return {
     speedText: String(payload.spd),
     limitText: payload.lim !== undefined && payload.lim !== null ? String(payload.lim) : "--",
@@ -144,6 +166,8 @@ export function formatWatchViewState(payload, prevLvl, nowMs, lastVibrateMs) {
     nextDistanceText: nextDistanceText,
     nextValueText: nextValueText,
     badgeText: badges.join(" · "),
-    vibrateMode: vibrateMode
+    vibrateMode: vibrateMode,
+    hapticAlphabet: hapticAlphabet,
+    vibrateSequenceMs: vibrateSequenceMs
   };
 }

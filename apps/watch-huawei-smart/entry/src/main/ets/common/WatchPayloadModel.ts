@@ -51,6 +51,13 @@ export interface ViewStateOptions {
   standaloneMode: boolean;
 }
 
+export type TactileCue =
+  | 'none'
+  | 'soft_single'
+  | 'speed_step_down'
+  | 'camera_triple'
+  | 'overspeed_double';
+
 export interface SmartWatchViewState {
   connected: boolean;
   stale: boolean;
@@ -64,6 +71,8 @@ export interface SmartWatchViewState {
   badgesText: string;
   lvl: number;
   hapticPattern: 'none' | 'light' | 'strong';
+  tactileCue: TactileCue;
+  pulsePatternMs: number[];
 }
 
 const NEXT_LABELS_VI: Record<string, string> = {
@@ -180,7 +189,9 @@ export function buildSmartWatchViewState(
       nextDistanceText: '',
       badgesText: '',
       lvl: 0,
-      hapticPattern: 'none'
+      hapticPattern: 'none',
+      tactileCue: 'none',
+      pulsePatternMs: []
     };
   }
 
@@ -198,7 +209,9 @@ export function buildSmartWatchViewState(
       nextDistanceText: '',
       badgesText: payload.urb === true ? 'ĐT' : '',
       lvl: 0,
-      hapticPattern: 'none'
+      hapticPattern: 'none',
+      tactileCue: 'none',
+      pulsePatternMs: []
     };
   }
 
@@ -239,6 +252,28 @@ export function buildSmartWatchViewState(
     hapticPattern = 'light';
   }
 
+  const nextKind = payload.nxt?.k;
+  let tactileCue: TactileCue = 'none';
+  let pulsePatternMs: number[] = [];
+  if (hapticPattern === 'strong') {
+    tactileCue = 'overspeed_double';
+    pulsePatternMs = [220, 90, 220];
+  } else if (hapticPattern === 'light') {
+    if (nextKind === 'cam' || nextKind === 'avg') {
+      tactileCue = 'camera_triple';
+      pulsePatternMs = [80, 60, 80, 60, 80];
+    } else {
+      tactileCue = 'speed_step_down';
+      pulsePatternMs = [120, 70, 80];
+    }
+  } else if (
+    (lvl <= 1 && opts.prevLvl >= 2) ||
+    (lvl === 1 && opts.prevLvl < 1 && (nextKind === 'urb_e' || nextKind === 'ovt_e'))
+  ) {
+    tactileCue = 'soft_single';
+    pulsePatternMs = [60];
+  }
+
   return {
     connected: true,
     stale: false,
@@ -251,7 +286,9 @@ export function buildSmartWatchViewState(
     nextDistanceText,
     badgesText: badges.join(' · '),
     lvl,
-    hapticPattern
+    hapticPattern,
+    tactileCue,
+    pulsePatternMs
   };
 }
 

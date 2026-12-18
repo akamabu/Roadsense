@@ -10,6 +10,7 @@ import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
@@ -19,6 +20,7 @@ import androidx.core.content.ContextCompat
 import dev.roadsense.android.R
 import dev.roadsense.android.core.RoadSenseNativeBridge
 import dev.roadsense.android.data.ProvincePackManager
+import dev.roadsense.android.data.QuickPinStore
 import dev.roadsense.android.drive.AndroidTtsVoiceAlertSpeaker
 import dev.roadsense.android.drive.FreeDriveController
 import dev.roadsense.android.drive.FreeDriveHudSnapshot
@@ -37,19 +39,36 @@ class MainActivity : AppCompatActivity() {
     private lateinit var hudRoot: ScrollView
     private lateinit var statusBanner: TextView
     private lateinit var speedValueText: TextView
+    private lateinit var safeDistanceText: TextView
     private lateinit var limitValueText: TextView
     private lateinit var roadBadgesText: TextView
+    private lateinit var avgSpeedBanner: TextView
+    private lateinit var qcvnSignView: QcvnSignView
+    private lateinit var coastDownArcView: CoastDownArcView
+    private lateinit var coastDownHintText: TextView
     private lateinit var upcomingAlertText: TextView
     private lateinit var watchBridgeText: TextView
+    private lateinit var secondaryPanel: LinearLayout
     private lateinit var vehicleSpinner: Spinner
     private lateinit var toggleDriveButton: Button
     private lateinit var demoReplayButton: Button
+    private lateinit var mirrorHudButton: Button
+    private lateinit var quietFamilyButton: Button
+    private lateinit var wetRoadButton: Button
+    private lateinit var quickPinButton: Button
     private lateinit var eventLogText: TextView
 
     private var controller: FreeDriveController? = null
     private var speaker: VoiceAlertSpeaker? = null
     private var engineHandle: dev.roadsense.android.core.NativeRoadSenseEngine? = null
+    private var quickPinStore: QuickPinStore? = null
     private var drivingActive = false
+    private var mirrorHudEnabled = false
+    private var wetRoadEnabled = false
+    private var lastLat = 10.8050
+    private var lastLon = 106.7000
+    private var lastHeading = 0
+    private var lastSpeed = 0
     private val replayExecutor = Executors.newSingleThreadExecutor()
 
     private val vehicleClasses = listOf(
@@ -61,6 +80,10 @@ class MainActivity : AppCompatActivity() {
     )
 
     private val locationListener = LiveLocationBus.Listener { ts, lat, lon, spd, heading, acc ->
+        lastLat = lat
+        lastLon = lon
+        lastHeading = heading.toInt()
+        lastSpeed = spd.toInt()
         val snap = controller?.onLocationFix(ts, lat, lon, spd, heading, acc) ?: return@Listener
         runOnUiThread { renderHud(snap) }
     }
@@ -83,14 +106,28 @@ class MainActivity : AppCompatActivity() {
         hudRoot = findViewById(R.id.hudRoot)
         statusBanner = findViewById(R.id.statusBanner)
         speedValueText = findViewById(R.id.speedValueText)
+        safeDistanceText = findViewById(R.id.safeDistanceText)
         limitValueText = findViewById(R.id.limitValueText)
         roadBadgesText = findViewById(R.id.roadBadgesText)
+        avgSpeedBanner = findViewById(R.id.avgSpeedBanner)
+        qcvnSignView = findViewById(R.id.qcvnSignView)
+        coastDownArcView = findViewById(R.id.coastDownArcView)
+        coastDownHintText = findViewById(R.id.coastDownHintText)
         upcomingAlertText = findViewById(R.id.upcomingAlertText)
         watchBridgeText = findViewById(R.id.watchBridgeText)
+        secondaryPanel = findViewById(R.id.secondaryPanel)
         vehicleSpinner = findViewById(R.id.vehicleSpinner)
         toggleDriveButton = findViewById(R.id.toggleDriveButton)
         demoReplayButton = findViewById(R.id.demoReplayButton)
+        mirrorHudButton = findViewById(R.id.mirrorHudButton)
+        quietFamilyButton = findViewById(R.id.quietFamilyButton)
+        wetRoadButton = findViewById(R.id.wetRoadButton)
+        quickPinButton = findViewById(R.id.quickPinButton)
         eventLogText = findViewById(R.id.eventLogText)
+
+        quickPinStore = QuickPinStore(File(filesDir, "quick_pins.jsonl"))
+        qcvnSignView.renderSign("none", null)
+        coastDownArcView.renderProgress(0, "watch", "OK")
 
         setupVehicleSpinner()
         setupEngine()
@@ -185,6 +222,10 @@ class MainActivity : AppCompatActivity() {
             val points = GpxTrackParser.parseString(gpxXml)
             replayExecutor.execute {
                 for (pt in points) {
+                    lastLat = pt.lat
+                    lastLon = pt.lon
+                    lastHeading = pt.headingDeg.toInt()
+                    lastSpeed = pt.speedKmh.toInt()
                     val snap = controller?.onLocationFix(
                         pt.timestampMs,
                         pt.lat,
@@ -197,6 +238,49 @@ class MainActivity : AppCompatActivity() {
                     Thread.sleep(300)
                 }
             }
+        }
+
+        mirrorHudButton.setOnClickListener {
+            mirrorHudEnabled = !mirrorHudEnabled
+            hudRoot.scaleX = if (mirrorHudEnabled) -1f else 1f
+            secondaryPanel.visibility = if (mirrorHudEnabled) View.GONE else View.VISIBLE
+            hudRoot.setBackgroundColor(if (mirrorHudEnabled) Color.BLACK else Color.parseColor("#0E1116"))
+            mirrorHudButton.text = if (mirrorHudEnabled) "Tắt Kính lái" else getString(R.string.btn_mirror_hud)
+        }
+
+        quietFamilyButton.setOnClickListener {
+            val c = controller ?: return@setOnClickListener
+            c.quietWatchOnlyMode = !c.quietWatchOnlyMode
+            quietFamilyButton.text = if (c.quietWatchOnlyMode) "Ngủ: BẬT" else getString(R.string.btn_quiet_family)
+            statusBanner.text = if (c.quietWatchOnlyMode) {
+                "Chế độ Gia đình đang ngủ: Tắt loa TTS, chỉ rung đồng hồ"
+            } else {
+                "Đã bật lại giọng nói cảnh báo tiếng Việt"
+            }
+        }
+
+        wetRoadButton.setOnClickListener {
+            wetRoadEnabled = !wetRoadEnabled
+            controller?.setWetRoad(wetRoadEnabled)
+            wetRoadButton.text = if (wetRoadEnabled) "Mưa: BẬT" else getString(R.string.btn_wet_road)
+            statusBanner.text = if (wetRoadEnabled) {
+                "Đường trơn/mưa: Tự tăng +30% cự ly an toàn Điều 11"
+            } else {
+                "Mặt đường khô ráo (Điều 11 tiêu chuẩn)"
+            }
+        }
+
+        quickPinButton.setOnClickListener {
+            val store = quickPinStore ?: return@setOnClickListener
+            val pin = store.appendPin(
+                timestampMs = System.currentTimeMillis(),
+                lat = lastLat,
+                lon = lastLon,
+                bearingDeg = lastHeading,
+                speedKmh = lastSpeed
+            )
+            val total = store.listPins().size
+            statusBanner.text = "Đã ghim ${pin.id} (Tổng $total điểm nháp chờ kiểm duyệt)"
         }
     }
 
@@ -230,9 +314,15 @@ class MainActivity : AppCompatActivity() {
         speedValueText.text = snap.speedKmh.toString()
         limitValueText.text = snap.speedLimitKmh?.toString() ?: "--"
 
-        val bg = when (snap.alertLevel) {
-            3 -> Color.parseColor("#5C0000")
-            2 -> Color.parseColor("#2B1C00")
+        val safeStr = snap.safeDistanceM?.let { d ->
+            if (snap.wetRoad) "Điều 11 (Mưa): ≥ $d m" else "Điều 11: ≥ $d m"
+        } ?: if (snap.wetRoad) "Đường trơn (+30%)" else "Điều 11: --"
+        safeDistanceText.text = "km/h • $safeStr"
+
+        val bg = when {
+            mirrorHudEnabled && snap.alertLevel < 3 -> Color.BLACK
+            snap.alertLevel == 3 -> Color.parseColor("#5C0000")
+            snap.alertLevel == 2 -> Color.parseColor("#2B1C00")
             else -> Color.parseColor("#0E1116")
         }
         hudRoot.setBackgroundColor(bg)
@@ -240,15 +330,39 @@ class MainActivity : AppCompatActivity() {
         val badges = mutableListOf<String>()
         badges += if (snap.inUrban) "Khu đông dân cư" else "Ngoài khu đông dân cư"
         if (snap.noOvertaking) badges += "Cấm vượt"
+        if (snap.wetRoad) badges += "Đường trơn"
+        if (snap.quietWatchOnlyMode) badges += "Chỉ rung đồng hồ"
         if (snap.gpsDegraded) badges += "GPS yếu (suy diễn)"
         roadBadgesText.text = badges.joinToString(" • ")
 
-        val nxt = snap.primaryUpcoming
-        upcomingAlertText.text = if (nxt != null) {
-            val valSuffix = if (nxt.value != null) " (${nxt.value.toInt()} km/h)" else ""
-            "Phía trước ${nxt.distanceM} m: ${nxt.kind}$valSuffix"
+        val avgZone = snap.averageSpeedZone
+        if (avgZone != null) {
+            avgSpeedBanner.visibility = View.VISIBLE
+            avgSpeedBanner.text = "Đo TB (${avgZone.sectionId}): TB ${avgZone.currentAvgKmh}/${avgZone.limitKmh} km/h • Còn ${avgZone.remainingM} m • Nên giữ ≤ ${avgZone.recommendedKmh} km/h"
+            avgSpeedBanner.setTextColor(
+                if (avgZone.isOverLimit) Color.parseColor("#FF8A80") else Color.parseColor("#80DEEA")
+            )
         } else {
-            "Không có biển báo gần phía trước"
+            avgSpeedBanner.visibility = View.GONE
+        }
+
+        val nxt = snap.primaryUpcoming
+        if (nxt != null) {
+            val valSuffix = if (nxt.value != null) " (${nxt.value.toInt()} km/h)" else ""
+            upcomingAlertText.text = "Phía trước ${nxt.distanceM} m: ${nxt.kind}$valSuffix"
+            qcvnSignView.renderSign(nxt.kind, nxt.value?.toInt(), nxt.qcvnCode)
+        } else {
+            upcomingAlertText.text = "Không có biển báo gần phía trước"
+            qcvnSignView.renderSign(if (snap.speedLimitKmh != null) "speed_limit" else "none", snap.speedLimitKmh)
+        }
+
+        val cd = snap.coastDown
+        if (cd != null) {
+            coastDownArcView.renderProgress(cd.progressPct, cd.urgency, "${cd.targetKmh}")
+            coastDownHintText.text = "${cd.hintVi} • Nhịp rung: ${snap.hapticPattern}"
+        } else {
+            coastDownArcView.renderProgress(0, "watch", snap.speedLimitKmh?.toString() ?: "OK")
+            coastDownHintText.text = "Nhịp rung: ${snap.hapticPattern}"
         }
 
         snap.watchDelivery?.let { outcome ->

@@ -96,5 +96,46 @@ final class WatchPayloadTests: XCTestCase {
         )
         XCTAssertEqual(r2.envelope.state.speedLimitKmh, 80)
         XCTAssertEqual(r2.watchPayload.lvl, 3)
+        XCTAssertEqual(r2.envelope.state.safeDistanceM, 70)
+
+        XCTAssertNil(RoadSenseEngineBridge.safeDistanceM(speedKmh: 50, wetRoad: false))
+        XCTAssertEqual(RoadSenseEngineBridge.safeDistanceM(speedKmh: 100, wetRoad: false), 70)
+        XCTAssertEqual(RoadSenseEngineBridge.safeDistanceM(speedKmh: 100, wetRoad: true), 95)
+
+        try bridge.setLane(1)
+        try bridge.setWetRoad(true)
+        let r3 = try bridge.processFix(
+            timestampMs: 3_000,
+            lat: 10.8060,
+            lon: 106.7000,
+            speedKmh: 85.0,
+            headingDeg: 0.0,
+            accuracyM: 5.0
+        )
+        XCTAssertEqual(r3.envelope.state.wetRoad, true)
+        XCTAssertEqual(r3.envelope.state.currentLane, 1)
+        XCTAssertEqual(r3.envelope.state.safeDistanceM, 95)
+    }
+
+    func testTactileHapticAlphabetPatterns() {
+        var throttle = HapticThrottle()
+        XCTAssertEqual(
+            throttle.evaluateTactile(level: 2, nextKind: .cam, nowSeconds: 10.0, locationSessionActive: true),
+            .cameraTriple
+        )
+        // Throttle < 100 ms -> không nuốt chuyển cấp lên vượt tốc
+        XCTAssertEqual(
+            throttle.evaluateTactile(level: 3, nextKind: nil, nowSeconds: 10.05, locationSessionActive: true),
+            .none
+        )
+        XCTAssertEqual(
+            throttle.evaluateTactile(level: 3, nextKind: nil, nowSeconds: 10.20, locationSessionActive: true),
+            .overspeedDouble
+        )
+        // Hạ cấp -> softSingle 1 lần
+        XCTAssertEqual(
+            throttle.evaluateTactile(level: 1, nextKind: .urbE, nowSeconds: 11.0, locationSessionActive: true),
+            .softSingle
+        )
     }
 }

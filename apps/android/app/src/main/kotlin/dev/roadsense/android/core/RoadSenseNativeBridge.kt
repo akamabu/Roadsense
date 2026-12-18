@@ -6,6 +6,28 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.Closeable
 
+data class AverageSpeedZoneDto(
+    val sectionId: String,
+    val limitKmh: Int,
+    val totalLengthM: Int,
+    val traveledM: Int,
+    val remainingM: Int,
+    val elapsedS: Int,
+    val currentAvgKmh: Int,
+    val recommendedKmh: Int,
+    val isOverLimit: Boolean
+)
+
+data class CoastDownAdvisoryDto(
+    val targetKmh: Int,
+    val distanceM: Int,
+    val requiredDistanceM: Int,
+    val progressPct: Int,
+    val urgency: String,
+    val isSpeedCliff: Boolean,
+    val hintVi: String
+)
+
 data class RoadStateDto(
     val matchedWay: Long?,
     val travelForward: Boolean,
@@ -13,7 +35,11 @@ data class RoadStateDto(
     val minSpeedKmh: Int?,
     val inUrban: Boolean,
     val noOvertaking: Boolean,
-    val gpsDegraded: Boolean
+    val gpsDegraded: Boolean,
+    val safeDistanceM: Int? = null,
+    val wetRoad: Boolean = false,
+    val currentLane: Int? = null,
+    val averageSpeedZone: AverageSpeedZoneDto? = null
 )
 
 data class UpcomingSignDto(
@@ -42,11 +68,16 @@ data class StepResultDto(
     val events: List<AlertEventDto>,
     val watchPayload: WatchPayload,
     val watchPayloadMinified: String,
-    val watchPayloadBytes: Int
+    val watchPayloadBytes: Int,
+    val coastDown: CoastDownAdvisoryDto? = null,
+    val hapticPattern: String = "none",
+    val spokenSummaryVi: String? = null
 )
 
 interface RoadSenseEngineClient : Closeable {
     fun setVehicle(vehicleClass: String): Boolean
+    fun setLane(lane: Int?): Boolean = true
+    fun setWetRoad(wetRoad: Boolean): Boolean = true
     fun processFix(
         timestampMs: Long,
         lat: Double,
@@ -96,6 +127,12 @@ object RoadSenseNativeBridge {
     external fun nativeSetVehicle(handlePtr: Long, vehicleClass: String): Boolean
 
     @JvmStatic
+    external fun nativeSetLane(handlePtr: Long, lane: Int): Boolean
+
+    @JvmStatic
+    external fun nativeSetWetRoad(handlePtr: Long, wetRoad: Boolean): Boolean
+
+    @JvmStatic
     external fun nativeProcessFixJson(
         handlePtr: Long,
         timestampMs: Long,
@@ -111,6 +148,12 @@ object RoadSenseNativeBridge {
         vehicleClass: String,
         roadType: String,
         inUrban: Boolean
+    ): Int
+
+    @JvmStatic
+    external fun nativeSafeDistanceM(
+        speedKmh: Int,
+        wetRoad: Boolean
     ): Int
 
     @JvmStatic
@@ -149,6 +192,18 @@ class NativeRoadSenseEngine internal constructor(
     override fun setVehicle(vehicleClass: String): Boolean {
         check(handlePtr != 0L) { "Engine đã được giải phóng" }
         return RoadSenseNativeBridge.nativeSetVehicle(handlePtr, vehicleClass)
+    }
+
+    @Synchronized
+    override fun setLane(lane: Int?): Boolean {
+        check(handlePtr != 0L) { "Engine đã được giải phóng" }
+        return RoadSenseNativeBridge.nativeSetLane(handlePtr, lane ?: 0)
+    }
+
+    @Synchronized
+    override fun setWetRoad(wetRoad: Boolean): Boolean {
+        check(handlePtr != 0L) { "Engine đã được giải phóng" }
+        return RoadSenseNativeBridge.nativeSetWetRoad(handlePtr, wetRoad)
     }
 
     @Synchronized
@@ -213,6 +268,25 @@ class NativeRoadSenseEngine internal constructor(
         fun parseStepResultJson(rawJson: String): StepResultDto {
             val root = JSONObject(rawJson)
             val sObj = root.getJSONObject("state")
+            val avgObj = if (sObj.has("average_speed_zone") && !sObj.isNull("average_speed_zone")) {
+                sObj.getJSONObject("average_speed_zone")
+            } else {
+                null
+            }
+            val avgZone = avgObj?.let {
+                AverageSpeedZoneDto(
+                    sectionId = it.getString("section_id"),
+                    limitKmh = it.getInt("limit_kmh"),
+                    totalLengthM = it.getInt("total_length_m"),
+                    traveledM = it.getInt("traveled_m"),
+                    remainingM = it.getInt("remaining_m"),
+                    elapsedS = it.getInt("elapsed_s"),
+                    currentAvgKmh = it.getInt("current_avg_kmh"),
+                    recommendedKmh = it.getInt("recommended_kmh"),
+                    isOverLimit = it.optBoolean("is_over_limit", false)
+                )
+            }
+
             val state = RoadStateDto(
                 matchedWay = optNullableLong(sObj, "matched_way"),
                 travelForward = sObj.optBoolean("travel_forward", true),
@@ -220,7 +294,11 @@ class NativeRoadSenseEngine internal constructor(
                 minSpeedKmh = optNullableInt(sObj, "min_speed_kmh"),
                 inUrban = sObj.optBoolean("in_urban", false),
                 noOvertaking = sObj.optBoolean("no_overtaking", false),
-                gpsDegraded = sObj.optBoolean("gps_degraded", false)
+                gpsDegraded = sObj.optBoolean("gps_degraded", false),
+                safeDistanceM = optNullableInt(sObj, "safe_distance_m"),
+                wetRoad = sObj.optBoolean("wet_road", false),
+                currentLane = optNullableInt(sObj, "current_lane"),
+                averageSpeedZone = avgZone
             )
 
             val upArr = root.optJSONArray("upcoming") ?: JSONArray()
@@ -261,6 +339,23 @@ class NativeRoadSenseEngine internal constructor(
                 }
             }
 
+            val cdObj = if (aObj.has("coast_down") && !aObj.isNull("coast_down")) {
+                aObj.getJSONObject("coast_down")
+            } else {
+                null
+            }
+            val coastDown = cdObj?.let {
+                CoastDownAdvisoryDto(
+                    targetKmh = it.getInt("target_kmh"),
+                    distanceM = it.getInt("distance_m"),
+                    requiredDistanceM = it.getInt("required_distance_m"),
+                    progressPct = it.getInt("progress_pct"),
+                    urgency = it.getString("urgency"),
+                    isSpeedCliff = it.optBoolean("is_speed_cliff", false),
+                    hintVi = it.getString("hint_vi")
+                )
+            }
+
             val wObj = aObj.getJSONObject("watch_payload")
             val nxtObj = if (wObj.has("nxt") && !wObj.isNull("nxt")) wObj.getJSONObject("nxt") else null
             val watchNext = nxtObj?.let {
@@ -287,7 +382,10 @@ class NativeRoadSenseEngine internal constructor(
                 events = events,
                 watchPayload = watchPayload,
                 watchPayloadMinified = root.getString("watch_payload_minified"),
-                watchPayloadBytes = root.getInt("watch_payload_bytes")
+                watchPayloadBytes = root.getInt("watch_payload_bytes"),
+                coastDown = coastDown,
+                hapticPattern = aObj.optString("haptic_pattern", "none"),
+                spokenSummaryVi = optNullableString(aObj, "spoken_summary_vi")
             )
         }
     }

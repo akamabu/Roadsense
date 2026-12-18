@@ -59,6 +59,15 @@ test("phát hiện mất tín hiệu > 10 giây (staleness) và tắt nền đ�
   assert.equal(live.stale, false);
   assert.equal(live.backgroundColor, "#8E0000");
   assert.equal(live.hapticPattern, "strong");
+  assert.equal(live.tactileCue, "overspeed_double");
+  assert.deepEqual(live.pulsePatternMs, [220, 90, 220]);
+
+  const camWarn = buildSmartWatchViewState(
+    { v: 1, spd: 80, lim: 80, nxt: { k: "cam", d: 300, lim: 80 }, lvl: 2 },
+    { nowMs: 12_000, lastReceivedMs: 11_900, prevLvl: 0, lastHapticMs: 0, standaloneMode: false }
+  );
+  assert.equal(camWarn.tactileCue, "camera_triple");
+  assert.deepEqual(camWarn.pulsePatternMs, [80, 60, 80, 60, 80]);
 
   const staleView = buildSmartWatchViewState(payload, {
     nowMs: 9_500 + STALE_SIGNAL_MS + 500,
@@ -71,6 +80,7 @@ test("phát hiện mất tín hiệu > 10 giây (staleness) và tắt nền đ�
   assert.equal(staleView.connected, false);
   assert.equal(staleView.speedText, "--");
   assert.equal(staleView.hapticPattern, "none");
+  assert.equal(staleView.tactileCue, "none");
   assert.equal(staleView.backgroundColor, "#121212");
 });
 
