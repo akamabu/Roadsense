@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/akamabu/Roadsense/spec/sign-feature.schema.json",
+  "title": "RoadSense sign feature",
+  "description": "Một biển báo, camera hoặc điểm cảnh báo trên đường, dạng GeoJSON Feature. Bản nháp v0.1.",
+  "type": "object",
+  "required": ["type", "geometry", "properties"],
+  "properties": {
+    "type": { "const": "Feature" },
+    "geometry": {
+      "type": "object",
+      "required": ["type", "coordinates"],
+      "properties": {
+        "type": { "const": "Point" },
+        "coordinates": {
+          "type": "array",
+          "prefixItems": [
+            { "type": "number", "minimum": 102, "maximum": 118, "description": "Kinh độ (lon)" },
+            { "type": "number", "minimum": 8, "maximum": 24, "description": "Vĩ độ (lat)" }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+        }
+      }
+    },
+    "properties": {
+      "type": "object",
+      "required": ["id", "kind", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^(osm|mapillary|panoramax|kartaview|user|official):[A-Za-z0-9/_\\-]+$",
+          "description": "Định danh duy nhất, ví dụ osm:node/123"
+        },
+        "kind": {
+          "enum": [
+            "speed_limit", "speed_limit_end",
+            "urban_start", "urban_end",
+            "no_overtaking", "no_overtaking_end",
+            "speed_camera", "average_speed_camera",
+            "toll", "rest_area",
+            "no_turn", "no_u_turn",
+            "weight_limit", "restriction_end_all"
+          ]
+        },
+        "qcvn_code": {
+          "type": ["string", "null"],
+          "pattern": "^[A-Z]{1,3}\\.[0-9]{3}[a-z]?$",
+          "description": "Mã biển theo QCVN 41, null nếu không có mã chuẩn (ví dụ camera)"
+        },
+        "qcvn_version": { "type": "string", "examples": ["41:2024"] },
+        "value": { "type": ["number", "null"], "description": "Giá trị số trên biển (tốc độ, trọng tải...)" },
+        "unit": { "enum": ["km/h", "t", "m", null] },
+        "applies_to": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "vehicles": {
+              "type": "array",
+              "items": { "enum": ["all", "car", "bus", "truck", "truck_heavy", "tractor_trailer", "motorcycle", "special"] },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "lanes": { "type": ["array", "null"], "items": { "type": "integer", "minimum": 1 } },
+            "time": { "type": ["string", "null"], "description": "Khung giờ theo cú pháp opening_hours của OSM, ví dụ 22:00-05:00" }
+          }
+        },
+        "bearing": { "type": ["integer", "null"], "minimum": 0, "maximum": 359, "description": "Hướng người lái nhìn thấy biển, độ so với hướng Bắc" },
+        "bearing_tol": { "type": "integer", "minimum": 0, "maximum": 180, "default": 45 },
+        "way": {
+          "type": "object",
+          "required": ["osm_way", "direction"],
+          "additionalProperties": false,
+          "properties": {
+            "osm_way": { "type": "integer" },
+            "direction": { "enum": ["forward", "backward", "both"] }
+          }
+        },
+        "ends_at": {
+          "enum": ["next_intersection", "end_sign", "none"],
+          "description": "Quy tắc hết hiệu lực: tới nút giao tiếp giáp, tới biển hết lệnh, hoặc không hết"
+        },
+        "source": { "enum": ["osm", "mapillary", "panoramax", "kartaview", "survey", "user_report", "official"] },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "verified_by": { "type": "integer", "minimum": 0 },
+        "last_verified": { "type": "string", "format": "date" }
+      }
+    }
+  }
+}

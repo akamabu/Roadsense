@@ -1,0 +1,46 @@
+# Tốc độ tối đa mặc định khi không có biển báo hoặc tag maxspeed.
+# Nguồn: Thông tư 38/2024/TT-BGTVT (hiệu lực 01/01/2025).
+#
+# TRẠNG THÁI: BẢN NHÁP từ báo cáo nghiên cứu ngày 18/12/2026.
+# CHƯA đối chiếu với văn bản gốc. Xem issue #2 trước khi dùng trong sản phẩm.
+# Lưu ý: trang OSM Wiki "OSM tags for routing/Maxspeed" mục Việt Nam được cho là
+# sai/lỗi thời so với Thông tư này. Không sao chép từ đó.
+meta:
+  source: "Thông tư 38/2024/TT-BGTVT"
+  effective: "2025-01-01"
+  verified: false
+  note: "Đang có dự thảo sửa đổi (11/2026). Theo dõi trước khi chốt."
+
+vehicle_classes:
+  car_light: "Ô tô chở người đến 28 chỗ (không kể người lái, trừ xe buýt); ô tô tải trọng tải không quá 3,5 tấn"
+  heavy: "Ô tô chở người trên 28 chỗ (trừ xe buýt); ô tô tải trọng tải trên 3,5 tấn (trừ ô tô xi-téc)"
+  bus_tractor_special: "Xe buýt; ô tô đầu kéo sơ-mi rơ-moóc (trừ xi-téc); mô tô; ô tô chuyên dùng"
+  trailer_tank_mixer: "Ô tô kéo rơ-moóc, kéo xe khác; ô tô trộn vữa, trộn bê tông; ô tô xi-téc"
+  moped: "Xe gắn máy, xe máy chuyên dùng"
+
+# Trong khu đông dân cư (trừ đường cao tốc)
+urban:
+  dual_or_oneway_multilane: 60     # đường đôi (có dải phân cách giữa); đường một chiều từ 2 làn cơ giới trở lên
+  two_way_or_oneway_single: 50     # đường hai chiều; đường một chiều 1 làn cơ giới
+
+# Ngoài khu đông dân cư (trừ đường cao tốc)
+rural:
+  car_light:           { dual_or_oneway_multilane: 90, two_way_or_oneway_single: 80 }
+  heavy:               { dual_or_oneway_multilane: 80, two_way_or_oneway_single: 70 }
+  bus_tractor_special: { dual_or_oneway_multilane: 70, two_way_or_oneway_single: 60 }
+  trailer_tank_mixer:  { dual_or_oneway_multilane: 60, two_way_or_oneway_single: 50 }
+
+motorway:
+  max: 120
+  min: 60
+  note: "Trừ trường hợp tốc độ thiết kế 60 km/h. Một số loại xe có thể bị hạn chế thấp hơn, cần đối chiếu."
+
+moped:
+  max: 40
+
+# Khoảng cách an toàn tối thiểu theo tốc độ V (km/h), mét.
+safe_distance:
+  - { v_max: 60,  meters: 35 }
+  - { v_max: 80,  meters: 55 }
+  - { v_max: 100, meters: 70 }
+  - { v_max: 120, meters: 100 }

@@ -1,0 +1,21 @@
+{
+  "type": "Feature",
+  "geometry": { "type": "Point", "coordinates": [106.7009, 10.7769] },
+  "properties": {
+    "id": "osm:node/123",
+    "kind": "speed_limit",
+    "qcvn_code": "P.127",
+    "qcvn_version": "41:2024",
+    "value": 60,
+    "unit": "km/h",
+    "applies_to": { "vehicles": ["car"], "lanes": null, "time": null },
+    "bearing": 87,
+    "bearing_tol": 45,
+    "way": { "osm_way": 456, "direction": "forward" },
+    "ends_at": "next_intersection",
+    "source": "osm",
+    "confidence": 0.9,
+    "verified_by": 2,
+    "last_verified": "2026-12-18"
+  }
+}

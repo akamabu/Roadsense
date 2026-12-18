@@ -1,0 +1,55 @@
+# Kiến trúc RoadSense
+
+Bản nháp v0.1, dựa trên báo cáo nghiên cứu ngày 18/12/2026. Các con số kỹ thuật của Huawei và Apple cần được kiểm thử trên thiết bị thật.
+
+## Tổng quan
+
+```
+ OSM PBF ──► data-pipeline ──► gói dữ liệu theo tỉnh ──┐
+                                                       ▼
+ GPS ──► core (Rust): map matching ► look-ahead ► alert engine
+                                                       │
+                       ┌───────────────────────────────┼─────────────────────┐
+                       ▼                               ▼                     ▼
+                 App điện thoại                 Adapter Huawei          Adapter Apple
+              (UI, giọng nói, bản đồ)           (Wear Engine)    (WatchConnectivity,
+                                                                  Live Activities)
+```
+
+`core` không biết gì về đồng hồ. Nó phát ra sự kiện cảnh báo; mỗi adapter chuyển sự kiện thành gói tin theo [watch-payload.schema.json](../spec/watch-payload.schema.json).
+
+## Vì sao điện thoại làm phần nặng
+
+| Nền tảng đồng hồ | Ràng buộc chính | Hệ quả |
+|---|---|---|
+| Huawei WATCH GT / FIT (Lite Wearable) | Chỉ FA model (HML/CSS/JS); không chạy nền (về màn hình chính là bị hủy); không có API bất đồng bộ | Không đặt GPS hay tra cứu trên đồng hồ. Khi app đồng hồ không mở, điện thoại gửi cảnh báo qua kênh thông báo mẫu (tối đa 400 ký tự) |
+| Huawei WATCH 3/4/5, Ultimate (Smart Wearable) | HarmonyOS Stage Model (ArkTS); có tác vụ nền (`BackgroundMode.LOCATION`) | Có thể làm app đồng hồ đầy đủ hơn, vẫn ưu tiên nhận dữ liệu từ điện thoại |
+| Huawei, kênh Wear Engine | Tin P2P tối đa 1 KB; file tối đa 4 MB; đi qua Huawei Health | Gói tin phải nhỏ hơn 1 KB nhiều lần (hiện ~90 byte) |
+| Apple Watch | Chạy nền liên tục cần phiên định vị nền (`CLBackgroundActivitySession`); không dùng `HKWorkoutSession` hay `WKExtendedRuntimeSession` để giữ app lái xe chạy nền (dễ bị từ chối duyệt) | iPhone giữ GPS, đẩy cảnh báo sang Smart Stack bằng Live Activities; chỉ bật định vị nền trên đồng hồ khi người dùng mở app |
+| Apple Watch, rung | Mã rung dẫn đường chạy được ở nền chỉ khi có phiên định vị liên tục; cách nhau tối thiểu 100 ms | Dùng ít, đúng lúc |
+
+## Mức cảnh báo (`lvl`)
+
+| lvl | Ý nghĩa | Đồng hồ |
+|---|---|---|
+| 0 | Không có gì | Hiện tốc độ và giới hạn |
+| 1 | Thông tin (biển sắp tới còn xa) | Hiện biểu tượng và khoảng cách |
+| 2 | Cảnh báo (gần camera, sắp đổi giới hạn) | Rung nhẹ |
+| 3 | Đang vượt tốc độ | Đổi màu đỏ, rung mạnh |
+
+## Quyết định thiết kế (ADR rút gọn)
+
+1. **Lõi Rust + binding (UniFFI)** để dùng chung cho Android và iOS. Tham khảo Ferrostar (BSD-3-Clause), không sao chép mã.
+2. **Bản đồ nền:** MapLibre + dữ liệu OSM. Phải rà soát yêu cầu thể hiện chủ quyền (Hoàng Sa, Trường Sa) trước khi phát hành.
+3. **Dữ liệu biển ưu tiên OSM.** Biển nào thiếu thì bổ sung vào OSM (kèm ảnh đối chứng), không giữ cơ sở dữ liệu riêng tách khỏi OSM nếu tránh được.
+4. **Bảng tốc độ mặc định mã hóa từ Thông tư 38/2024**, không dùng bảng của OSM Wiki.
+5. **Lọc theo hướng và loại xe.** Báo nhầm camera chiều ngược lại hoặc ở đường gom là lỗi gây khó chịu nhất, nên mỗi biển có `bearing`, `way.direction`, `applies_to.vehicles`.
+6. **Hết hiệu lực biển:** mỗi biển có `ends_at` (tới nút giao tiếp giáp, tới biển hết lệnh, hoặc không hết).
+7. **Thứ tự nền tảng:** Android và Huawei Watch trước (đăng ký Huawei miễn phí), iPhone và Apple Watch sau (Apple Developer $99/năm).
+
+## Đăng ký Wear Engine (Huawei)
+
+1. Tạo HUAWEI ID và xác minh danh tính (cá nhân được).
+2. Xin quyền `DEVICE_MANAGER` và `NOTIFY` (thời gian duyệt theo tài liệu: 1-2 tuần).
+3. Đăng ký chữ ký SHA-256 của mọi nguồn cài đặt (GitHub Release, AppGallery...) trên AppGallery Connect.
+4. Chạy kiểm tra trước phát hành (pre-release check).

@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "geometry": { "type": "Point", "coordinates": [105.8542, 21.0285] },
+  "properties": {
+    "id": "user:report-0001",
+    "kind": "speed_camera",
+    "qcvn_code": null,
+    "value": 50,
+    "unit": "km/h",
+    "bearing": 180,
+    "way": { "osm_way": 789, "direction": "forward" },
+    "source": "user_report",
+    "confidence": 0.6,
+    "verified_by": 1
+  }
+}

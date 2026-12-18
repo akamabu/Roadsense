@@ -1,0 +1,10 @@
+*.osm.pbf
+*.osm.pbf.*
+.cache/
+data-pipeline/**/.cache/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+target/

@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/akamabu/Roadsense/spec/watch-payload.schema.json",
+  "title": "RoadSense watch payload",
+  "description": "Gói tin điện thoại gửi sang đồng hồ. Phải luôn nhỏ hơn 1 KB (giới hạn tin nhắn P2P của Huawei Wear Engine). Bản nháp v0.1.",
+  "type": "object",
+  "required": ["v", "spd", "lvl"],
+  "additionalProperties": false,
+  "properties": {
+    "v": { "const": 1, "description": "Phiên bản giao thức" },
+    "spd": { "type": "integer", "minimum": 0, "maximum": 250, "description": "Tốc độ hiện tại, km/h" },
+    "lim": { "type": ["integer", "null"], "minimum": 5, "maximum": 120, "description": "Tốc độ tối đa của đoạn đường hiện tại, km/h" },
+    "nxt": {
+      "type": ["object", "null"],
+      "description": "Điểm cảnh báo sắp tới",
+      "required": ["k", "d"],
+      "additionalProperties": false,
+      "properties": {
+        "k": {
+          "enum": ["spd", "cam", "avg", "urb_s", "urb_e", "ovt", "ovt_e", "toll", "rest", "turn", "wt"],
+          "description": "spd đổi giới hạn tốc độ, cam camera, avg đoạn đo tốc độ trung bình, urb_s/urb_e vào/ra khu đông dân cư, ovt/ovt_e cấm vượt/hết, toll trạm thu phí, rest trạm dừng nghỉ, turn cấm rẽ/quay đầu, wt hạn chế tải trọng"
+        },
+        "d": { "type": "integer", "minimum": 0, "maximum": 5000, "description": "Khoảng cách tới điểm cảnh báo, mét" },
+        "lim": { "type": ["integer", "null"], "minimum": 5, "maximum": 120, "description": "Giá trị liên quan (ví dụ tốc độ mới)" }
+      }
+    },
+    "lvl": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3,
+      "description": "0 không có gì, 1 thông tin, 2 cảnh báo, 3 đang vượt tốc độ"
+    }
+  }
+}

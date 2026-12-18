@@ -1,0 +1,41 @@
+name: Báo cáo dữ liệu biển báo / camera
+description: Báo biển sai, thiếu, đã gỡ, hoặc camera mới
+labels: ["data"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Loại báo cáo
+      options:
+        - Biển thiếu
+        - Biển sai (giá trị hoặc hướng)
+        - Biển đã gỡ
+        - Camera mới / camera sai vị trí
+    validations:
+      required: true
+  - type: input
+    id: location
+    attributes:
+      label: Vị trí (vĩ độ, kinh độ) hoặc tên đường và km
+      placeholder: "10.7769, 106.7009"
+    validations:
+      required: true
+  - type: textarea
+    id: detail
+    attributes:
+      label: Mô tả
+      description: Loại biển, giá trị, chiều đường, loại xe áp dụng, thời điểm quan sát.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Bằng chứng
+      description: Link ảnh Mapillary / Panoramax / KartaView hoặc ảnh do bạn tự chụp. Hãy làm mờ mặt người và biển số xe.
+  - type: checkboxes
+    id: license
+    attributes:
+      label: Giấy phép
+      options:
+        - label: Tôi đồng ý đóng góp thông tin này theo ODbL 1.0 (và ảnh do tôi chụp theo CC BY-SA 4.0).
+          required: true

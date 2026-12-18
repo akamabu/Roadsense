@@ -1,0 +1,46 @@
+# Danh mục mã biển theo QCVN 41:2024/BGTVT dùng cho RoadSense.
+# TRẠNG THÁI: BẢN NHÁP từ báo cáo nghiên cứu ngày 18/12/2026.
+# Tất cả mục để status: unverified. Cần đối chiếu từng mã với PDF chính thức (issue #3):
+#   https://datafiles.chinhphu.vn/cpp/files/vbpq/2024/11/51-bgtvt-kem.pdf
+# Dự thảo QCVN 41:2026/BXD sẽ thay thế bản này. Hội đồng thẩm định đồng ý ngày 11/11/2026,
+# việc ký ban hành chính thức chưa được xác minh.
+#
+# Hai mã DP.127 và DP.127d xuất hiện trong báo cáo nhưng chưa rõ ý nghĩa, chưa đưa vào.
+meta:
+  standard: "QCVN 41:2024/BGTVT"
+  verified: false
+
+codes:
+  # Tốc độ
+  - { code: P.127,  kind: speed_limit,     name: "Tốc độ tối đa cho phép",                     osm: "maxspeed=*",              status: unverified }
+  - { code: P.127a, kind: speed_limit,     name: "Tốc độ tối đa cho phép về ban đêm",          osm: "maxspeed:conditional=*",  status: unverified }
+  - { code: P.127b, kind: speed_limit,     name: "Tốc độ tối đa theo làn",                     osm: "maxspeed:lanes=*",        status: unverified }
+  - { code: P.127c, kind: speed_limit,     name: "Tốc độ tối đa theo loại xe từng làn",        osm: "maxspeed:lanes=*",        status: unverified }
+  - { code: DP.134, kind: speed_limit_end, name: "Hết hạn chế tốc độ tối đa",                  osm: "traffic_sign=VN:DP.134",  status: unverified }
+  - { code: DP.135, kind: restriction_end_all, name: "Hết tất cả các lệnh cấm",                 osm: "traffic_sign=VN:DP.135",  status: unverified }
+  # Khu đông dân cư
+  - { code: R.420,  kind: urban_start,     name: "Bắt đầu khu đông dân cư",                    osm: "traffic_sign=VN:R.420",   status: unverified }
+  - { code: R.421,  kind: urban_end,       name: "Hết khu đông dân cư",                        osm: "traffic_sign=VN:R.421",   status: unverified }
+  # Cấm vượt
+  - { code: P.125,  kind: no_overtaking,   name: "Cấm vượt",                                   osm: "overtaking=no",           status: unverified }
+  - { code: P.126,  kind: no_overtaking,   name: "Cấm ô tô tải vượt",                          osm: "overtaking:hgv=no",       status: unverified }
+  - { code: DP.133, kind: no_overtaking_end, name: "Hết cấm vượt",                             osm: "traffic_sign=VN:DP.133",  status: unverified }
+  # Cấm rẽ, quay đầu
+  - { code: P.123a, kind: no_turn,         name: "Cấm rẽ trái",                                osm: "type=restriction",        status: unverified }
+  - { code: P.123b, kind: no_turn,         name: "Cấm rẽ phải",                                osm: "type=restriction",        status: unverified }
+  - { code: P.103b, kind: no_turn,         name: "Cấm ô tô rẽ phải",                           osm: "type=restriction",        status: unverified }
+  - { code: P.103c, kind: no_turn,         name: "Cấm ô tô rẽ trái",                           osm: "type=restriction",        status: unverified }
+  - { code: P.124a, kind: no_u_turn,       name: "Cấm quay đầu (nhóm P.124a-f)",               osm: "type=restriction",        status: unverified }
+  # Tải trọng
+  - { code: P.115,  kind: weight_limit,    name: "Hạn chế trọng tải toàn bộ xe",               osm: "maxweight=*",             status: unverified }
+  - { code: P.116,  kind: weight_limit,    name: "Hạn chế trọng tải trục xe",                  osm: "maxaxleload=*",           status: unverified }
+  - { code: P.106a, kind: weight_limit,    name: "Cấm xe ô tô tải",                            osm: "hgv=no",                  status: unverified }
+  # Dịch vụ trên đường
+  - { code: I.431,  kind: rest_area,       name: "Trạm dừng nghỉ (đường thường)",              osm: "highway=rest_area",       status: unverified }
+  - { code: IE.456a, kind: rest_area,      name: "Khoảng cách, hướng rẽ vào trạm dừng nghỉ cao tốc", osm: "highway=rest_area", status: unverified }
+  - { code: IE.472a, kind: toll,           name: "Chỉ dẫn trạm thu phí trên cao tốc",          osm: "barrier=toll_booth",      status: unverified }
+
+# Camera giám sát: không có mã biển chuẩn trong QCVN 41. Dùng code null.
+no_standard_code:
+  - { kind: speed_camera,         osm: "highway=speed_camera + Relation:enforcement (enforcement=maxspeed)" }
+  - { kind: average_speed_camera, osm: "Relation:enforcement (enforcement=average_speed)" }
