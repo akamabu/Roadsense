@@ -1,0 +1,51 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [105.78495, 21.0040] },
+      "properties": {
+        "id": "osm:node/802-spd50-ground",
+        "kind": "speed_limit",
+        "qcvn_code": "P.127",
+        "value": 50,
+        "unit": "km/h",
+        "bearing": 0,
+        "bearing_tol": 45,
+        "way": { "osm_way": 802, "direction": "forward" },
+        "ends_at": "next_intersection",
+        "source": "osm"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [105.78495, 21.0070] },
+      "properties": {
+        "id": "osm:node/802-cam-ground",
+        "kind": "speed_camera",
+        "value": 50,
+        "unit": "km/h",
+        "bearing": 0,
+        "bearing_tol": 45,
+        "way": { "osm_way": 802, "direction": "forward" },
+        "ends_at": "none",
+        "source": "osm"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [105.7850, 21.0105] },
+      "properties": {
+        "id": "osm:node/801-cam-elevated",
+        "kind": "speed_camera",
+        "value": 80,
+        "unit": "km/h",
+        "bearing": 0,
+        "bearing_tol": 45,
+        "way": { "osm_way": 801, "direction": "forward" },
+        "ends_at": "none",
+        "source": "osm"
+      }
+    }
+  ]
+}

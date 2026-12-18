@@ -7,8 +7,10 @@ pub mod alert_engine;
 pub mod geo;
 pub mod map_matcher;
 pub mod model;
+pub mod spatial_index;
 pub mod speed_rules;
 pub mod time_window;
+pub mod trip_scorecard;
 
 pub use alert_engine::{AlertConfig, AlertEngine, AlertOutput, CoastDownAdvisory};
 pub use map_matcher::{
@@ -19,12 +21,15 @@ pub use model::{
     AlertEvent, AlertLevel, AverageSpeedZoneState, EndsAt, GpsFix, RoadSegment, RoadState,
     SignFeature, SignKind, UpcomingSign, WatchNextAlert, WatchPayload, WayDirection,
 };
+pub use spatial_index::SpatialRoadGrid;
 pub use speed_rules::{RoadType, SpeedLimit, SpeedRules, VehicleClass};
+pub use trip_scorecard::{TripScorecard, TripTracker};
 
-/// Facade kết hợp MapMatcher + AlertEngine cho từng điểm GPS (mượn tham chiếu).
+/// Facade kết hợp MapMatcher + AlertEngine + TripTracker cho từng điểm GPS (mượn tham chiếu).
 pub struct RoadSenseEngine<'a> {
     pub matcher: MapMatcher<&'a RoadNetwork, &'a SpeedRules>,
     pub alert_engine: AlertEngine,
+    pub trip_tracker: TripTracker,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -46,6 +51,7 @@ impl<'a> RoadSenseEngine<'a> {
         Self {
             matcher: MapMatcher::new(network, rules, vehicle, map_config, initial_urban),
             alert_engine: AlertEngine::new(alert_config),
+            trip_tracker: TripTracker::new(),
         }
     }
 
@@ -69,11 +75,20 @@ impl<'a> RoadSenseEngine<'a> {
             &matched.state,
             &matched.upcoming,
         );
+        self.trip_tracker.record_step(fix, &matched.state, &alert);
         StepResult {
             state: matched.state,
             upcoming: matched.upcoming,
             alert,
         }
+    }
+
+    pub fn trip_scorecard(&self) -> TripScorecard {
+        self.trip_tracker.scorecard()
+    }
+
+    pub fn export_anonymized_gpx(&self, trim_ends_m: f64) -> String {
+        self.trip_tracker.export_anonymized_gpx(trim_ends_m)
     }
 }
 
@@ -83,6 +98,7 @@ pub struct OwnedRoadSenseEngine {
     pub rules: Arc<SpeedRules>,
     pub matcher: MapMatcher<Arc<RoadNetwork>, Arc<SpeedRules>>,
     pub alert_engine: AlertEngine,
+    pub trip_tracker: TripTracker,
 }
 
 impl OwnedRoadSenseEngine {
@@ -106,6 +122,7 @@ impl OwnedRoadSenseEngine {
             rules,
             matcher,
             alert_engine: AlertEngine::new(alert_config),
+            trip_tracker: TripTracker::new(),
         }
     }
 
@@ -165,11 +182,20 @@ impl OwnedRoadSenseEngine {
             &matched.state,
             &matched.upcoming,
         );
+        self.trip_tracker.record_step(fix, &matched.state, &alert);
         StepResult {
             state: matched.state,
             upcoming: matched.upcoming,
             alert,
         }
+    }
+
+    pub fn trip_scorecard(&self) -> TripScorecard {
+        self.trip_tracker.scorecard()
+    }
+
+    pub fn export_anonymized_gpx(&self, trim_ends_m: f64) -> String {
+        self.trip_tracker.export_anonymized_gpx(trim_ends_m)
     }
 }
 
@@ -188,12 +214,10 @@ mod tests {
             lanes: Some(2),
             is_dual_carriageway: true,
             maxspeed: Some(120),
-            maxspeed_forward: None,
-            maxspeed_backward: None,
-            overtaking: None,
             name: Some("CT.01".into()),
             ref_code: Some("CT.01".into()),
             coordinates: vec![(106.7000, 10.8000), (106.7000, 10.8200)],
+            ..RoadSegment::default()
         }];
         let network = RoadNetwork::new(roads, Vec::new());
         let mut engine = RoadSenseEngine::new(

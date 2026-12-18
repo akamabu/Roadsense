@@ -594,6 +594,8 @@ mod tests {
             safe_distance_m: Some(35),
             wet_road: false,
             current_lane: None,
+            road_layer: 0,
+            on_elevated_way: false,
             average_speed_zone: None,
         }
     }

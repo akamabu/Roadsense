@@ -11,6 +11,7 @@ use crate::model::{
     AverageSpeedZoneState, EndsAt, GpsFix, RoadSegment, RoadState, SignFeature, SignKind,
     SignProperties, UpcomingSign, WayDirection,
 };
+use crate::spatial_index::SpatialRoadGrid;
 use crate::speed_rules::{RoadType, SpeedRules, VehicleClass};
 
 #[derive(Debug, Clone)]
@@ -84,10 +85,16 @@ fn coord_key(lon: f64, lat: f64) -> (i64, i64) {
     ((lon * 100_000.0).round() as i64, (lat * 100_000.0).round() as i64)
 }
 
-/// Bộ đồ thị đường + vị trí biển báo gắn trước vào các đoạn đường.
+#[inline]
+fn ways_layer_compatible(a: &RoadSegment, b: &RoadSegment) -> bool {
+    a.layer == b.layer || a.highway.ends_with("_link") || b.highway.ends_with("_link")
+}
+
+/// Bộ đồ thị đường + chỉ mục không gian SpatialRoadGrid + vị trí biển báo gắn trước vào các đoạn đường.
 pub struct RoadNetwork {
     pub roads: Vec<RoadSegment>,
     pub signs: Vec<SignFeature>,
+    spatial_grid: SpatialRoadGrid,
     road_meta: Vec<RoadNodeMeta>,
     node_to_roads: HashMap<(i64, i64), Vec<usize>>,
     sign_projections: Vec<SignProjection>,
@@ -96,10 +103,11 @@ pub struct RoadNetwork {
 
 impl RoadNetwork {
     pub fn new(roads: Vec<RoadSegment>, signs: Vec<SignFeature>) -> Self {
+        let spatial_grid = SpatialRoadGrid::build(&roads);
         let mut way_to_indices: HashMap<i64, Vec<usize>> = HashMap::new();
-        let mut vertex_ways: HashMap<(i64, i64), HashSet<i64>> = HashMap::new();
+        let mut vertex_roads: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
         let mut node_to_roads: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
-        let mut endpoint_degree: HashMap<(i64, i64), usize> = HashMap::new();
+        let mut endpoint_roads: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
 
         for (idx, road) in roads.iter().enumerate() {
             way_to_indices.entry(road.osm_way).or_default().push(idx);
@@ -110,16 +118,16 @@ impl RoadNetwork {
                 if ek != sk {
                     node_to_roads.entry(ek).or_default().push(idx);
                 }
-                *endpoint_degree.entry(sk).or_insert(0) += 1;
-                *endpoint_degree.entry(ek).or_insert(0) += 1;
+                endpoint_roads.entry(sk).or_default().push(idx);
+                endpoint_roads.entry(ek).or_default().push(idx);
             }
             for &(lon, lat) in &road.coordinates {
-                vertex_ways.entry(coord_key(lon, lat)).or_default().insert(road.osm_way);
+                vertex_roads.entry(coord_key(lon, lat)).or_default().push(idx);
             }
         }
 
         let mut road_meta = Vec::with_capacity(roads.len());
-        for road in &roads {
+        for (r_idx, road) in roads.iter().enumerate() {
             let total_length_m = polyline_length_m(&road.coordinates);
             let (start_key, end_key) = match (road.coordinates.first(), road.coordinates.last()) {
                 (Some(f), Some(l)) => (coord_key(f.0, f.1), coord_key(l.0, l.1)),
@@ -134,9 +142,27 @@ impl RoadNetwork {
                     cum += haversine_m(prev.1, prev.0, curr.1, curr.0);
                 }
                 let k = coord_key(road.coordinates[v_idx].0, road.coordinates[v_idx].1);
-                let distinct_ways = vertex_ways.get(&k).map(|s| s.len()).unwrap_or(0);
-                let deg = endpoint_degree.get(&k).copied().unwrap_or(0);
-                // Giao lộ thực sự: >= 3 nhánh gặp nhau tại điểm nút, hoặc đỉnh chung của >= 2 osm_way khác nhau ở phần giữa đường
+                let distinct_ways = vertex_roads
+                    .get(&k)
+                    .map(|idxs| {
+                        let mut s = HashSet::new();
+                        for &other_idx in idxs {
+                            if ways_layer_compatible(&roads[r_idx], &roads[other_idx]) {
+                                s.insert(roads[other_idx].osm_way);
+                            }
+                        }
+                        s.len()
+                    })
+                    .unwrap_or(0);
+                let deg = endpoint_roads
+                    .get(&k)
+                    .map(|idxs| {
+                        idxs.iter()
+                            .filter(|&&other_idx| ways_layer_compatible(&roads[r_idx], &roads[other_idx]))
+                            .count()
+                    })
+                    .unwrap_or(0);
+                // Giao lộ thực sự: >= 3 nhánh cùng tầng gặp nhau tại điểm nút, hoặc đỉnh chung của >= 2 osm_way cùng tầng ở phần giữa đường
                 let is_mid_junction = v_idx > 0 && v_idx + 1 < road.coordinates.len() && distinct_ways >= 2;
                 let is_end_junction = (v_idx == 0 || v_idx + 1 == road.coordinates.len()) && (deg >= 3 || distinct_ways >= 3);
                 if is_mid_junction || is_end_junction {
@@ -151,14 +177,14 @@ impl RoadNetwork {
             });
         }
 
-        // Gắn trước mỗi biển vào đoạn đường sở hữu (hoặc gần nhất trong phạm vi 25 m)
+        // Gắn trước mỗi biển vào đoạn đường sở hữu (hoặc dùng SpatialRoadGrid tìm đường gần nhất trong phạm vi 30 m)
         let mut sign_projections = Vec::new();
         let mut road_signs: Vec<Vec<usize>> = vec![Vec::new(); roads.len()];
 
         for (s_idx, sign) in signs.iter().enumerate() {
             let candidates: Vec<usize> = match &sign.properties.way {
                 Some(wref) => way_to_indices.get(&wref.osm_way).cloned().unwrap_or_default(),
-                None => (0..roads.len()).collect(),
+                None => spatial_grid.query_candidates(sign.lon, sign.lat, 40.0),
             };
 
             let mut best_match: Option<(usize, f64, f64, f64)> = None;
@@ -210,6 +236,7 @@ impl RoadNetwork {
         Self {
             roads,
             signs,
+            spatial_grid,
             road_meta,
             node_to_roads,
             sign_projections,
@@ -267,6 +294,9 @@ impl RoadNetwork {
                     }
                     let n_meta = &self.road_meta[nr_idx];
                     let n_road = &self.roads[nr_idx];
+                    if !ways_layer_compatible(&self.roads[r_idx], n_road) {
+                        continue;
+                    }
                     // Xác định hướng đi vào nr_idx từ exit_node
                     let candidates: [(bool, f64); 2] = [
                         (true, 0.0),
@@ -561,21 +591,35 @@ where
 
         let prev_neighbors: HashSet<usize> = match self.matched_road_idx {
             Some(pr) => {
+                let prev_road = &network.roads[pr];
                 let meta = &network.road_meta[pr];
                 let mut s = HashSet::new();
                 s.insert(pr);
                 if let Some(list) = network.node_to_roads.get(&meta.start_key) {
-                    s.extend(list.iter().copied());
+                    for &nr_idx in list {
+                        if ways_layer_compatible(prev_road, &network.roads[nr_idx]) {
+                            s.insert(nr_idx);
+                        }
+                    }
                 }
                 if let Some(list) = network.node_to_roads.get(&meta.end_key) {
-                    s.extend(list.iter().copied());
+                    for &nr_idx in list {
+                        if ways_layer_compatible(prev_road, &network.roads[nr_idx]) {
+                            s.insert(nr_idx);
+                        }
+                    }
                 }
                 s
             }
             None => HashSet::new(),
         };
 
-        for (r_idx, road) in network.roads.iter().enumerate() {
+        let candidates = network
+            .spatial_grid
+            .query_candidates(fix.lon, fix.lat, self.config.max_snap_distance_m + 15.0);
+
+        for r_idx in candidates {
+            let road = &network.roads[r_idx];
             let Some(proj) = project_point_on_polyline(fix.lat, fix.lon, &road.coordinates) else {
                 continue;
             };
@@ -605,11 +649,42 @@ where
 
             let mut score = proj.distance_m + heading_diff * 0.35;
             if let Some(pr_idx) = self.matched_road_idx {
+                let prev_road = &network.roads[pr_idx];
                 if r_idx == pr_idx {
-                    score -= 14.0;
+                    score -= 16.0;
                 } else if prev_neighbors.contains(&r_idx) {
-                    score -= 10.0;
+                    score -= 12.0;
+                } else {
+                    if road.layer != prev_road.layer
+                        || road.bridge != prev_road.bridge
+                        || road.tunnel != prev_road.tunnel
+                    {
+                        score += 45.0;
+                    }
+                    let prev_elevated_fast = (prev_road.layer > 0 || prev_road.bridge)
+                        && (prev_road.highway == "motorway" || prev_road.highway == "trunk");
+                    let curr_ground_slow = road.layer == 0
+                        && !road.bridge
+                        && matches!(
+                            road.highway.as_str(),
+                            "primary" | "secondary" | "tertiary" | "residential"
+                        );
+                    if prev_elevated_fast && curr_ground_slow && fix.speed_kmh >= 55.0 {
+                        score += 25.0;
+                    }
+
+                    let prev_ground_slow = prev_road.layer == 0 && !prev_road.bridge;
+                    let curr_elevated_fast = (road.layer > 0 || road.bridge)
+                        && (road.highway == "motorway" || road.highway == "trunk");
+                    if prev_ground_slow && curr_elevated_fast && fix.speed_kmh <= 35.0 {
+                        score += 25.0;
+                    }
                 }
+            } else if (road.layer > 0 || road.bridge)
+                && (road.highway == "motorway" || road.highway == "trunk")
+                && fix.speed_kmh >= 65.0
+            {
+                score -= 6.0;
             }
 
             if score < best_score {
@@ -631,6 +706,7 @@ where
     ) -> bool {
         let network = self.network.borrow();
         if prev_idx != curr_idx {
+            let prev_road = &network.roads[prev_idx];
             let meta_prev = &network.road_meta[prev_idx];
             let junction_key = if _prev_fwd {
                 meta_prev.end_key
@@ -638,11 +714,16 @@ where
                 meta_prev.start_key
             };
             if let Some(list) = network.node_to_roads.get(&junction_key) {
+                let compat_count = list
+                    .iter()
+                    .filter(|&&i| ways_layer_compatible(prev_road, &network.roads[i]))
+                    .count();
                 let distinct_ways: HashSet<i64> = list
                     .iter()
+                    .filter(|&&i| ways_layer_compatible(prev_road, &network.roads[i]))
                     .map(|&i| network.roads[i].osm_way)
                     .collect();
-                if list.len() >= 3 || distinct_ways.len() >= 3 {
+                if compat_count >= 3 || distinct_ways.len() >= 3 {
                     return true;
                 }
             }
@@ -765,7 +846,7 @@ where
         self.posted_speed
             .as_ref()
             .map(|p| p.limit_kmh)
-            .or_else(|| road.explicit_maxspeed(self.travel_forward))
+            .or_else(|| road.effective_maxspeed(self.travel_forward, self.current_lane))
             .or_else(|| default_limit.map(|d| d.max_kmh))
     }
 
@@ -970,6 +1051,8 @@ where
                 safe_distance_m,
                 wet_road: self.wet_road,
                 current_lane: self.current_lane,
+                road_layer: 0,
+                on_elevated_way: false,
                 average_speed_zone,
             };
         };
@@ -983,7 +1066,7 @@ where
             .posted_speed
             .as_ref()
             .map(|p| p.limit_kmh)
-            .or_else(|| road.explicit_maxspeed(self.travel_forward))
+            .or_else(|| road.effective_maxspeed(self.travel_forward, self.current_lane))
             .or_else(|| default_limit.map(|d| d.max_kmh));
 
         let no_overtaking = self.no_overtaking.is_some()
@@ -1000,6 +1083,8 @@ where
             safe_distance_m,
             wet_road: self.wet_road,
             current_lane: self.current_lane,
+            road_layer: road.layer,
+            on_elevated_way: road.bridge || road.layer > 0,
             average_speed_zone,
         }
     }
@@ -1026,6 +1111,33 @@ struct RawLineGeom {
     coordinates: Vec<[f64; 2]>,
 }
 
+fn deserialize_layer<'de, D>(deserializer: D) -> Result<i8, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let val = Option::<serde_json::Value>::deserialize(deserializer)?;
+    Ok(match val {
+        Some(serde_json::Value::Number(n)) => n.as_i64().unwrap_or(0).clamp(-5, 5) as i8,
+        Some(serde_json::Value::String(s)) => s.trim().parse::<i8>().unwrap_or(0).clamp(-5, 5),
+        _ => 0,
+    })
+}
+
+fn deserialize_osm_bool<'de, D>(deserializer: D) -> Result<bool, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let val = Option::<serde_json::Value>::deserialize(deserializer)?;
+    Ok(match val {
+        Some(serde_json::Value::Bool(b)) => b,
+        Some(serde_json::Value::String(s)) => {
+            !matches!(s.trim().to_ascii_lowercase().as_str(), "" | "no" | "false" | "0")
+        }
+        Some(serde_json::Value::Number(n)) => n.as_i64().unwrap_or(0) != 0,
+        _ => false,
+    })
+}
+
 #[derive(Debug, Deserialize)]
 struct RawRoadProps {
     osm_way: i64,
@@ -1036,12 +1148,24 @@ struct RawRoadProps {
     lanes: Option<u8>,
     #[serde(default)]
     is_dual_carriageway: bool,
+    #[serde(default, deserialize_with = "deserialize_layer")]
+    layer: i8,
+    #[serde(default, deserialize_with = "deserialize_osm_bool")]
+    bridge: bool,
+    #[serde(default, deserialize_with = "deserialize_osm_bool")]
+    tunnel: bool,
     #[serde(default)]
     maxspeed: Option<u16>,
     #[serde(default)]
     maxspeed_forward: Option<u16>,
     #[serde(default)]
     maxspeed_backward: Option<u16>,
+    #[serde(default)]
+    maxspeed_lanes: Option<Vec<Option<u16>>>,
+    #[serde(default)]
+    maxspeed_lanes_forward: Option<Vec<Option<u16>>>,
+    #[serde(default)]
+    maxspeed_lanes_backward: Option<Vec<Option<u16>>>,
     #[serde(default)]
     overtaking: Option<String>,
     #[serde(default)]
@@ -1102,9 +1226,15 @@ pub fn load_roads_geojson_str(content: &str) -> Result<Vec<RoadSegment>, String>
             oneway: raw.properties.oneway,
             lanes: raw.properties.lanes,
             is_dual_carriageway: raw.properties.is_dual_carriageway,
+            layer: raw.properties.layer,
+            bridge: raw.properties.bridge,
+            tunnel: raw.properties.tunnel,
             maxspeed: raw.properties.maxspeed,
             maxspeed_forward: raw.properties.maxspeed_forward,
             maxspeed_backward: raw.properties.maxspeed_backward,
+            maxspeed_lanes: raw.properties.maxspeed_lanes,
+            maxspeed_lanes_forward: raw.properties.maxspeed_lanes_forward,
+            maxspeed_lanes_backward: raw.properties.maxspeed_lanes_backward,
             overtaking: raw.properties.overtaking,
             name: raw.properties.name,
             ref_code: raw.properties.ref_code,
@@ -1121,4 +1251,91 @@ pub fn load_roads_geojson_str(content: &str) -> Result<Vec<RoadSegment>, String>
 pub fn load_roads_geojson(path: &Path) -> Result<Vec<RoadSegment>, String> {
     let content = read_json_or_gz(path)?;
     load_roads_geojson_str(&content).map_err(|e| format!("{} ({e})", path.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_elevated_anti_jump_and_per_lane_speed_limits() {
+        let roads_json = r#"{
+            "type": "FeatureCollection",
+            "features": [
+                {
+                    "type": "Feature",
+                    "geometry": {"type": "LineString", "coordinates": [[105.7850, 21.0000], [105.7850, 21.0150]]},
+                    "properties": {
+                        "osm_way": 801,
+                        "highway": "trunk",
+                        "oneway": true,
+                        "lanes": 3,
+                        "is_dual_carriageway": true,
+                        "layer": 1,
+                        "bridge": true,
+                        "maxspeed": 80,
+                        "maxspeed_lanes": [80, 80, 60]
+                    }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": {"type": "LineString", "coordinates": [[105.78495, 21.0000], [105.78495, 21.0150]]},
+                    "properties": {
+                        "osm_way": 802,
+                        "highway": "primary",
+                        "oneway": true,
+                        "lanes": 3,
+                        "is_dual_carriageway": true,
+                        "layer": 0,
+                        "bridge": false,
+                        "maxspeed": 50
+                    }
+                }
+            ]
+        }"#;
+        let signs_json = r#"{"type": "FeatureCollection", "features": []}"#;
+        let network = RoadNetwork::from_geojson_strs(roads_json, signs_json).unwrap();
+        let rules = SpeedRules::embedded().unwrap();
+        let mut matcher = MapMatcher::new(&network, &rules, VehicleClass::CarLight, MapConfig::default(), false);
+        matcher.set_lane(Some(1));
+
+        // Điểm đầu tiên trên đường trên cao ở 76 km/h
+        let step1 = matcher.step(GpsFix {
+            timestamp_ms: 1000,
+            lat: 21.0010,
+            lon: 105.7850,
+            speed_kmh: 76.0,
+            heading_deg: 0.0,
+            accuracy_m: 5.0,
+        });
+        assert_eq!(step1.state.matched_way, Some(801));
+        assert_eq!(step1.state.road_layer, 1);
+        assert!(step1.state.on_elevated_way);
+        assert_eq!(step1.state.speed_limit_kmh, Some(80));
+
+        // Nhiễu trôi ngang sang tọa độ đường tầng trệt (lon 105.78495) -> HMM giữ trên cầu vượt
+        let step2 = matcher.step(GpsFix {
+            timestamp_ms: 3000,
+            lat: 21.0020,
+            lon: 105.78495,
+            speed_kmh: 76.0,
+            heading_deg: 0.0,
+            accuracy_m: 6.0,
+        });
+        assert_eq!(step2.state.matched_way, Some(801));
+        assert_eq!(step2.state.speed_limit_kmh, Some(80));
+
+        // Chuyển sang làn 3 -> giới hạn tốc độ giảm xuống 60 km/h theo maxspeed_lanes[2]
+        matcher.set_lane(Some(3));
+        let step3 = matcher.step(GpsFix {
+            timestamp_ms: 5000,
+            lat: 21.0030,
+            lon: 105.7850,
+            speed_kmh: 62.0,
+            heading_deg: 0.0,
+            accuracy_m: 5.0,
+        });
+        assert_eq!(step3.state.matched_way, Some(801));
+        assert_eq!(step3.state.speed_limit_kmh, Some(60));
+    }
 }

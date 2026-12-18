@@ -684,6 +684,24 @@ def extract_and_build_packs(
         lanes_val = int(lanes_raw) if lanes_raw.isdigit() else None
         oneway_val = (w.tags.get("oneway") or "").strip().lower()
         oneway_flag = (hw == "motorway") or (oneway_val in ("yes", "1", "-1"))
+        layer_raw = (w.tags.get("layer") or "0").strip()
+        try:
+            layer_val = max(-5, min(5, int(layer_raw)))
+        except ValueError:
+            layer_val = 0
+        bridge_flag = (w.tags.get("bridge") or "").strip().lower() not in ("", "no", "false", "0")
+        tunnel_flag = (w.tags.get("tunnel") or "").strip().lower() not in ("", "no", "false", "0")
+
+        def _parse_lane_speeds(tag_val: Optional[str]) -> Optional[List[Optional[int]]]:
+            if not tag_val:
+                return None
+            parts = [parse_speed_kmh(p) if p.strip() not in ("", "none") else None for p in tag_val.split("|")]
+            return parts if any(x is not None for x in parts) else None
+
+        maxspd_lanes = _parse_lane_speeds(w.tags.get("maxspeed:lanes"))
+        maxspd_lanes_fwd = _parse_lane_speeds(w.tags.get("maxspeed:lanes:forward"))
+        maxspd_lanes_bwd = _parse_lane_speeds(w.tags.get("maxspeed:lanes:backward"))
+
         road_feat = {
             "type": "Feature",
             "geometry": {
@@ -696,9 +714,15 @@ def extract_and_build_packs(
                 "oneway": oneway_flag,
                 "oneway_raw": oneway_val or None,
                 "lanes": lanes_val,
+                "layer": layer_val,
+                "bridge": bridge_flag,
+                "tunnel": tunnel_flag,
                 "maxspeed": maxspd,
                 "maxspeed_forward": maxspd_fwd,
                 "maxspeed_backward": maxspd_bwd,
+                "maxspeed_lanes": maxspd_lanes,
+                "maxspeed_lanes_forward": maxspd_lanes_fwd,
+                "maxspeed_lanes_backward": maxspd_lanes_bwd,
                 "overtaking": w.tags.get("overtaking"),
                 "ref": w.tags.get("ref"),
                 "name": w.tags.get("name"),

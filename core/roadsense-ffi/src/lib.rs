@@ -364,6 +364,46 @@ pub unsafe extern "C" fn roadsense_string_free(ptr_arg: *mut c_char) {
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn roadsense_engine_trip_scorecard_json(
+    handle: *mut RoadSenseHandle,
+) -> *mut c_char {
+    let res = catch_unwind(AssertUnwindSafe(|| {
+        if handle.is_null() {
+            return None;
+        }
+        let handle_ref = &*handle;
+        let guard = handle_ref.engine.lock().ok()?;
+        let scorecard = guard.trip_scorecard();
+        let json = serde_json::to_string(&scorecard).ok()?;
+        CString::new(json).ok().map(|cs| cs.into_raw())
+    }));
+    match res {
+        Ok(Some(ptr_out)) => ptr_out,
+        _ => ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn roadsense_engine_export_anonymized_gpx(
+    handle: *mut RoadSenseHandle,
+    trim_ends_m: f64,
+) -> *mut c_char {
+    let res = catch_unwind(AssertUnwindSafe(|| {
+        if handle.is_null() {
+            return None;
+        }
+        let handle_ref = &*handle;
+        let guard = handle_ref.engine.lock().ok()?;
+        let gpx = guard.export_anonymized_gpx(trim_ends_m);
+        CString::new(gpx).ok().map(|cs| cs.into_raw())
+    }));
+    match res {
+        Ok(Some(ptr_out)) => ptr_out,
+        _ => ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn roadsense_engine_free(handle: *mut RoadSenseHandle) {
     if handle.is_null() {
         return;
@@ -484,6 +524,20 @@ mod tests {
             assert_eq!(val2["state"]["speed_limit_kmh"], 80);
             assert_eq!(val2["alert"]["level"], "Overspeed");
             roadsense_string_free(json_ptr2);
+
+            let score_ptr = roadsense_engine_trip_scorecard_json(handle);
+            assert!(!score_ptr.is_null());
+            let score_str = CStr::from_ptr(score_ptr).to_str().unwrap().to_string();
+            let score_val: serde_json::Value = serde_json::from_str(&score_str).unwrap();
+            assert!(score_val["safety_score"].as_u64().is_some());
+            assert_eq!(score_val["fix_count"], 2);
+            roadsense_string_free(score_ptr);
+
+            let gpx_ptr = roadsense_engine_export_anonymized_gpx(handle, 300.0);
+            assert!(!gpx_ptr.is_null());
+            let gpx_str = CStr::from_ptr(gpx_ptr).to_str().unwrap().to_string();
+            assert!(gpx_str.contains("<gpx"));
+            roadsense_string_free(gpx_ptr);
 
             roadsense_engine_free(handle);
         }

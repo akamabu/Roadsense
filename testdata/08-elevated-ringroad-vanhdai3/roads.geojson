@@ -1,0 +1,43 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[105.7850, 21.0000], [105.7850, 21.0160]]
+      },
+      "properties": {
+        "osm_way": 801,
+        "highway": "trunk",
+        "oneway": true,
+        "lanes": 3,
+        "is_dual_carriageway": true,
+        "layer": 1,
+        "bridge": true,
+        "maxspeed": 80,
+        "maxspeed_lanes": [80, 80, 60],
+        "ref": "CT.20",
+        "name": "Vành đai 3 trên cao"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[105.78495, 21.0000], [105.78495, 21.0160]]
+      },
+      "properties": {
+        "osm_way": 802,
+        "highway": "primary",
+        "oneway": true,
+        "lanes": 3,
+        "is_dual_carriageway": true,
+        "layer": 0,
+        "bridge": false,
+        "maxspeed": 50,
+        "name": "Đường Khuất Duy Tiến (tầng trệt)"
+      }
+    }
+  ]
+}

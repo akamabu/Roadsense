@@ -21,7 +21,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 SIM_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SIM_DIR.parent.parent
@@ -114,6 +114,12 @@ class RustFfiBinding:
         self._lib.roadsense_safe_distance_m.argtypes = [ctypes.c_uint16, ctypes.c_bool]
         self._lib.roadsense_safe_distance_m.restype = ctypes.c_int32
 
+        self._lib.roadsense_engine_trip_scorecard_json.argtypes = [ctypes.c_void_p]
+        self._lib.roadsense_engine_trip_scorecard_json.restype = ctypes.c_void_p
+
+        self._lib.roadsense_engine_export_anonymized_gpx.argtypes = [ctypes.c_void_p, ctypes.c_double]
+        self._lib.roadsense_engine_export_anonymized_gpx.restype = ctypes.c_void_p
+
         self._lib.roadsense_string_free.argtypes = [ctypes.c_void_p]
         self._lib.roadsense_string_free.restype = None
 
@@ -185,6 +191,25 @@ class RustFfiBinding:
     def safe_distance_m(self, speed_kmh: int, wet_road: bool) -> Optional[int]:
         val = self._lib.roadsense_safe_distance_m(max(0, min(65535, int(speed_kmh))), bool(wet_road))
         return int(val) if val >= 0 else None
+
+    def trip_scorecard(self, handle: int) -> Dict[str, Any]:
+        ptr = self._lib.roadsense_engine_trip_scorecard_json(handle)
+        if not ptr:
+            raise RuntimeError("roadsense_engine_trip_scorecard_json trả về NULL")
+        try:
+            raw = ctypes.string_at(ptr).decode("utf-8")
+        finally:
+            self._lib.roadsense_string_free(ptr)
+        return json.loads(raw)
+
+    def export_anonymized_gpx(self, handle: int, trim_ends_m: float = 300.0) -> str:
+        ptr = self._lib.roadsense_engine_export_anonymized_gpx(handle, float(trim_ends_m))
+        if not ptr:
+            raise RuntimeError("roadsense_engine_export_anonymized_gpx trả về NULL")
+        try:
+            return ctypes.string_at(ptr).decode("utf-8")
+        finally:
+            self._lib.roadsense_string_free(ptr)
 
     def free_handle(self, handle: int) -> None:
         if handle:
@@ -607,6 +632,15 @@ class CockpitSimulatorManager:
             sess.quick_pins.append(entry)
             return entry
 
+    def get_scorecard(self, session_id: str, trim_ends_m: float = 300.0) -> Dict[str, Any]:
+        with self._lock:
+            sess = self._sessions.get(session_id)
+            if sess is None:
+                raise KeyError(f"Phiên không tồn tại: {session_id}")
+            scorecard = self.ffi.trip_scorecard(sess.handle)
+            gpx = self.ffi.export_anonymized_gpx(sess.handle, trim_ends_m=trim_ends_m)
+        return {"session_id": session_id, "scorecard": scorecard, "anonymized_gpx": gpx}
+
     def close_session(self, session_id: str) -> bool:
         with self._lock:
             sess = self._sessions.pop(session_id, None)
@@ -658,6 +692,18 @@ def create_app_handler(manager: CockpitSimulatorManager) -> type[BaseHTTPRequest
                         "scenarios": manager.list_public_scenarios(),
                     },
                 )
+                return
+            if parsed.path == "/api/scorecard":
+                qs = parse_qs(parsed.query)
+                sid = (qs.get("session_id") or [""])[0]
+                if not sid:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Thiếu tham số session_id"})
+                    return
+                try:
+                    trim_m = float((qs.get("trim_ends_m") or ["300.0"])[0])
+                    self._send_json(HTTPStatus.OK, manager.get_scorecard(sid, trim_ends_m=trim_m))
+                except KeyError as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
                 return
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
 

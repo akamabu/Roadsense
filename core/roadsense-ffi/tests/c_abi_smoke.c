@@ -70,6 +70,16 @@ int main(void) {
     assert(roadsense_safe_distance_m(100, false) == 70);
     assert(roadsense_safe_distance_m(100, true) == 95);
 
+    char *score_json = roadsense_engine_trip_scorecard_json(handle);
+    assert(score_json != NULL);
+    assert(strstr(score_json, "\"safety_score\":") != NULL);
+    roadsense_string_free(score_json);
+
+    char *gpx_out = roadsense_engine_export_anonymized_gpx(handle, 300.0);
+    assert(gpx_out != NULL);
+    assert(strstr(gpx_out, "<gpx") != NULL);
+    roadsense_string_free(gpx_out);
+
     roadsense_engine_free(handle);
     roadsense_engine_free(NULL);
     roadsense_string_free(NULL);

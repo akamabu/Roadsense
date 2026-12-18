@@ -98,3 +98,56 @@ def test_border_buffer_shares_sign_across_adjacent_provinces(tmp_path: Path):
     # Kiểm tra sha256 trong manifest
     for fm in m_a["files"]:
         assert fm["sha256"] == mod._compute_file_sha256(dir_a / fm["name"])
+
+
+def test_road_export_includes_layer_bridge_tunnel_and_lane_speeds(tmp_path: Path):
+    osm_xml = """<?xml version='1.0' encoding='UTF-8'?>
+<osm version='0.6' generator='test'>
+  <node id='1' lat='20.90' lon='105.70'/>
+  <node id='2' lat='21.10' lon='105.70'/>
+  <node id='3' lat='21.10' lon='105.90'/>
+  <node id='4' lat='20.90' lon='105.90'/>
+  <way id='10'><nd ref='1'/><nd ref='2'/><nd ref='3'/><nd ref='4'/><nd ref='1'/></way>
+
+  <node id='200' lat='21.0000' lon='105.7850' timestamp='2026-12-10T00:00:00Z'/>
+  <node id='201' lat='21.0100' lon='105.7850' timestamp='2026-12-10T00:00:00Z'/>
+  <way id='21' timestamp='2026-12-11T00:00:00Z'>
+    <nd ref='200'/><nd ref='201'/>
+    <tag k='highway' v='trunk'/>
+    <tag k='oneway' v='yes'/>
+    <tag k='lanes' v='3'/>
+    <tag k='layer' v='1'/>
+    <tag k='bridge' v='yes'/>
+    <tag k='maxspeed' v='80'/>
+    <tag k='maxspeed:lanes' v='80|80|60'/>
+  </way>
+
+  <relation id='30'>
+    <member type='way' ref='10' role='outer'/>
+    <tag k='type' v='boundary'/>
+    <tag k='boundary' v='administrative'/>
+    <tag k='admin_level' v='4'/>
+    <tag k='ISO3166-2' v='VN-HN-TEST'/>
+    <tag k='name' v='Hà Nội Test'/>
+  </relation>
+</osm>
+"""
+    osm_file = tmp_path / "elevated.osm"
+    osm_file.write_text(osm_xml, encoding="utf-8")
+    out_dir = tmp_path / "out"
+
+    manifests = mod.extract_and_build_packs(
+        pbf_path=osm_file,
+        province_queries=["VN-HN-TEST"],
+        output_dir=out_dir,
+        write_sqlite=False,
+    )
+    assert len(manifests) == 1
+    pack_dir = out_dir / f"vn-hn-test-{manifests[0]['province_slug']}"
+    roads = json.loads(gzip.decompress((pack_dir / "roads.geojson.gz").read_bytes()).decode("utf-8"))
+    assert len(roads["features"]) == 1
+    props = roads["features"][0]["properties"]
+    assert props["layer"] == 1
+    assert props["bridge"] is True
+    assert props["tunnel"] is False
+    assert props["maxspeed_lanes"] == [80, 80, 60]

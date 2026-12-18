@@ -59,7 +59,12 @@ def verify_and_collect_manifest(pack_dir: Path, packs_root: Path) -> Dict[str, A
     }
 
 
-def build_catalog(packs_dir: Path, out_file: Path | None = None, generated_at: str | None = None) -> Dict[str, Any]:
+def build_catalog(
+    packs_dir: Path,
+    out_file: Path | None = None,
+    generated_at: str | None = None,
+    base_url: str | None = None,
+) -> Dict[str, Any]:
     packs_root = Path(packs_dir).resolve()
     entries: List[Dict[str, Any]] = []
 
@@ -71,6 +76,26 @@ def build_catalog(packs_dir: Path, out_file: Path | None = None, generated_at: s
     entries.sort(key=lambda e: (e["iso"], e["slug"]))
     osm_ts = entries[0]["osm_timestamp"] if entries else ""
     buffer_m = entries[0]["border_buffer_m"] if entries else 500
+    clean_base = base_url.rstrip("/") if base_url else None
+
+    provinces_payload: List[Dict[str, Any]] = []
+    for e in entries:
+        item: Dict[str, Any] = {
+            "iso": e["iso"],
+            "name": e["name"],
+            "slug": e["slug"],
+            "sign_count": e["sign_count"],
+            "road_count": e["road_count"],
+            "bbox": e["bbox"],
+            "total_bytes": e["total_bytes"],
+            "manifest_path": e["manifest_path"],
+            "manifest_sha256": e["manifest_sha256"],
+        }
+        if clean_base:
+            pack_folder = Path(e["manifest_path"]).parent.as_posix()
+            item["download_url"] = f"{clean_base}/{pack_folder}.zip"
+            item["pack_base_url"] = f"{clean_base}/{pack_folder}"
+        provinces_payload.append(item)
 
     catalog: Dict[str, Any] = {
         "catalog_version": "1.0.0",
@@ -83,20 +108,7 @@ def build_catalog(packs_dir: Path, out_file: Path | None = None, generated_at: s
         "total_bytes": sum(e["total_bytes"] for e in entries),
         "license": "ODbL-1.0",
         "attribution": "© OpenStreetMap contributors",
-        "provinces": [
-            {
-                "iso": e["iso"],
-                "name": e["name"],
-                "slug": e["slug"],
-                "sign_count": e["sign_count"],
-                "road_count": e["road_count"],
-                "bbox": e["bbox"],
-                "total_bytes": e["total_bytes"],
-                "manifest_path": e["manifest_path"],
-                "manifest_sha256": e["manifest_sha256"],
-            }
-            for e in entries
-        ],
+        "provinces": provinces_payload,
     }
 
     target_out = out_file or (packs_root / "catalog.json")
@@ -108,8 +120,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Build RoadSense offline province catalog.json")
     parser.add_argument("--packs-dir", type=Path, default=Path("data-pipeline/province-pack/out"))
     parser.add_argument("--out", type=Path, default=None)
+    parser.add_argument("--base-url", type=str, default=None, help="Base URL để sinh trường download_url/pack_base_url cho GitHub Releases")
     args = parser.parse_args()
-    catalog = build_catalog(args.packs_dir, args.out)
+    catalog = build_catalog(args.packs_dir, args.out, base_url=args.base_url)
     print(f"Đã tạo catalog.json: {catalog['province_count']} tỉnh, {catalog['total_signs']} biển báo")
 
 

@@ -25,10 +25,11 @@ class CockpitSimulatorTests(unittest.TestCase):
     def test_loads_all_seven_testdata_scenarios(self) -> None:
         scenarios = self.manager.list_public_scenarios()
         ids = {s["id"] for s in scenarios}
-        self.assertGreaterEqual(len(scenarios), 7)
+        self.assertGreaterEqual(len(scenarios), 8)
         self.assertIn("01-expressway-ct01", ids)
         self.assertIn("06-average-speed-zone", ids)
         self.assertIn("07-time-lane-speed-cliff", ids)
+        self.assertIn("08-elevated-ringroad-vanhdai3", ids)
 
     def test_live_ffi_average_speed_and_watch_fallback_and_quick_pin(self) -> None:
         info = self.manager.create_session("06-average-speed-zone")
@@ -77,7 +78,7 @@ class CockpitSimulatorTests(unittest.TestCase):
             resp = conn.getresponse()
             self.assertEqual(resp.status, 200)
             sc_data = json.loads(resp.read().decode("utf-8"))
-            self.assertGreaterEqual(len(sc_data["scenarios"]), 7)
+            self.assertGreaterEqual(len(sc_data["scenarios"]), 8)
 
             conn.request(
                 "POST",
@@ -111,6 +112,40 @@ class CockpitSimulatorTests(unittest.TestCase):
             self.assertIn("osm:node/701-spd60-l1-peak", seen_sign_ids)
             self.assertNotIn("osm:node/701-spd40-l2-only", seen_sign_ids)
             self.assertNotIn("osm:node/701-noturn-night", seen_sign_ids)
+
+            conn.request("GET", f"/api/scorecard?session_id={sid}")
+            sc_resp = conn.getresponse()
+            self.assertEqual(sc_resp.status, 200)
+            sc_payload = json.loads(sc_resp.read().decode("utf-8"))
+            self.assertIn("safety_score", sc_payload["scorecard"])
+            self.assertIn("<gpx", sc_payload["anonymized_gpx"])
+
+            # Scenario 08 elevated Ring Road 3 anti-jump + lane 3 speed 60 km/h
+            conn.request(
+                "POST",
+                "/api/session",
+                body=json.dumps({"scenario_id": "08-elevated-ringroad-vanhdai3"}),
+                headers={"Content-Type": "application/json"},
+            )
+            s8_resp = conn.getresponse()
+            self.assertEqual(s8_resp.status, 200)
+            s8_sid = json.loads(s8_resp.read().decode("utf-8"))["session_id"]
+
+            for idx in range(15):
+                lane_val = 3 if idx >= 10 else 1
+                conn.request(
+                    "POST",
+                    "/api/step",
+                    body=json.dumps({"session_id": s8_sid, "index": idx, "lane": lane_val}),
+                    headers={"Content-Type": "application/json"},
+                )
+                step_r = conn.getresponse()
+                self.assertEqual(step_r.status, 200)
+                st = json.loads(step_r.read().decode("utf-8"))["envelope"]["state"]
+                self.assertTrue(st["on_elevated_way"])
+                self.assertEqual(st["road_layer"], 1)
+                self.assertEqual(st["matched_way"], 801)
+                self.assertEqual(st["speed_limit_kmh"], 60 if idx >= 10 else 80)
         finally:
             server.shutdown()
             server.server_close()

@@ -166,20 +166,42 @@ impl SignFeature {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct RoadSegment {
     pub osm_way: i64,
     pub highway: String,
+    #[serde(default)]
     pub oneway: bool,
+    #[serde(default)]
     pub lanes: Option<u8>,
+    #[serde(default)]
     pub is_dual_carriageway: bool,
+    #[serde(default)]
+    pub layer: i8,
+    #[serde(default)]
+    pub bridge: bool,
+    #[serde(default)]
+    pub tunnel: bool,
+    #[serde(default)]
     pub maxspeed: Option<u16>,
+    #[serde(default)]
     pub maxspeed_forward: Option<u16>,
+    #[serde(default)]
     pub maxspeed_backward: Option<u16>,
+    #[serde(default)]
+    pub maxspeed_lanes: Option<Vec<Option<u16>>>,
+    #[serde(default)]
+    pub maxspeed_lanes_forward: Option<Vec<Option<u16>>>,
+    #[serde(default)]
+    pub maxspeed_lanes_backward: Option<Vec<Option<u16>>>,
+    #[serde(default)]
     pub overtaking: Option<String>,
+    #[serde(default)]
     pub name: Option<String>,
+    #[serde(default)]
     pub ref_code: Option<String>,
     /// Chuỗi tọa độ (lon, lat).
+    #[serde(default)]
     pub coordinates: Vec<(f64, f64)>,
 }
 
@@ -190,6 +212,27 @@ impl RoadSegment {
         } else {
             self.maxspeed_backward.or(self.maxspeed)
         }
+    }
+
+    pub fn effective_maxspeed(&self, travel_forward: bool, current_lane: Option<u8>) -> Option<u16> {
+        if let Some(lane) = current_lane {
+            if lane >= 1 {
+                let idx = (lane - 1) as usize;
+                let lane_list = if travel_forward {
+                    self.maxspeed_lanes_forward
+                        .as_ref()
+                        .or(self.maxspeed_lanes.as_ref())
+                } else {
+                    self.maxspeed_lanes_backward
+                        .as_ref()
+                        .or(self.maxspeed_lanes.as_ref())
+                };
+                if let Some(spd) = lane_list.and_then(|v| v.get(idx).copied().flatten()) {
+                    return Some(spd);
+                }
+            }
+        }
+        self.explicit_maxspeed(travel_forward)
     }
 }
 
@@ -228,6 +271,8 @@ pub struct RoadState {
     pub safe_distance_m: Option<u16>,
     pub wet_road: bool,
     pub current_lane: Option<u8>,
+    pub road_layer: i8,
+    pub on_elevated_way: bool,
     pub average_speed_zone: Option<AverageSpeedZoneState>,
 }
 

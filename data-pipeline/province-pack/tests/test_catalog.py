@@ -46,11 +46,12 @@ def test_build_catalog_verifies_files_and_rejects_corruption(tmp_path: Path):
     }
     (p1 / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
 
-    catalog = build_catalog(packs_root)
+    catalog = build_catalog(packs_root, base_url="https://github.com/akamabu/Roadsense/releases/download/packs-latest")
     assert catalog["province_count"] == 1
     assert catalog["total_signs"] == 10
     assert catalog["license"] == "ODbL-1.0"
     assert catalog["provinces"][0]["manifest_path"] == "vn-hn-thanh-pho-ha-noi/manifest.json"
+    assert catalog["provinces"][0]["download_url"] == "https://github.com/akamabu/Roadsense/releases/download/packs-latest/vn-hn-thanh-pho-ha-noi.zip"
     assert (packs_root / "catalog.json").is_file()
 
     # Corrupt compressed file and ensure catalog builder fails loudly

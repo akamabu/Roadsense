@@ -306,6 +306,82 @@ pub extern "system" fn Java_dev_roadsense_android_core_RoadSenseNativeBridge_nat
 }
 
 #[no_mangle]
+pub extern "system" fn Java_dev_roadsense_android_core_RoadSenseNativeBridge_nativeTripScorecardJson(
+    mut env: JNIEnv,
+    _class: JClass,
+    handle_ptr: jlong,
+) -> jstring {
+    let res = catch_unwind(AssertUnwindSafe(|| -> Result<String, String> {
+        if handle_ptr == 0 {
+            return Err("Handle native đã đóng hoặc bằng 0".to_string());
+        }
+        let handle = unsafe { &*(handle_ptr as *const RoadSenseHandle) };
+        let guard = handle
+            .engine
+            .lock()
+            .map_err(|_| "Mutex RoadSenseEngine bị poisoned".to_string())?;
+        let scorecard = guard.trip_scorecard();
+        serde_json::to_string(&scorecard).map_err(|e| format!("Lỗi serialize TripScorecard: {e}"))
+    }));
+
+    match res {
+        Ok(Ok(json)) => match env.new_string(json) {
+            Ok(jstr) => jstr.into_raw(),
+            Err(e) => {
+                throw_runtime(&mut env, &format!("Lỗi cấp phát chuỗi JNI TripScorecard: {e}"));
+                std::ptr::null_mut()
+            }
+        },
+        Ok(Err(msg)) => {
+            throw_illegal_arg(&mut env, &msg);
+            std::ptr::null_mut()
+        }
+        Err(_) => {
+            throw_runtime(&mut env, "Panic nội bộ trong nativeTripScorecardJson");
+            std::ptr::null_mut()
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_dev_roadsense_android_core_RoadSenseNativeBridge_nativeExportAnonymizedGpx(
+    mut env: JNIEnv,
+    _class: JClass,
+    handle_ptr: jlong,
+    trim_ends_m: jdouble,
+) -> jstring {
+    let res = catch_unwind(AssertUnwindSafe(|| -> Result<String, String> {
+        if handle_ptr == 0 {
+            return Err("Handle native đã đóng hoặc bằng 0".to_string());
+        }
+        let handle = unsafe { &*(handle_ptr as *const RoadSenseHandle) };
+        let guard = handle
+            .engine
+            .lock()
+            .map_err(|_| "Mutex RoadSenseEngine bị poisoned".to_string())?;
+        Ok(guard.export_anonymized_gpx(trim_ends_m))
+    }));
+
+    match res {
+        Ok(Ok(gpx)) => match env.new_string(gpx) {
+            Ok(jstr) => jstr.into_raw(),
+            Err(e) => {
+                throw_runtime(&mut env, &format!("Lỗi cấp phát chuỗi JNI GPX: {e}"));
+                std::ptr::null_mut()
+            }
+        },
+        Ok(Err(msg)) => {
+            throw_illegal_arg(&mut env, &msg);
+            std::ptr::null_mut()
+        }
+        Err(_) => {
+            throw_runtime(&mut env, "Panic nội bộ trong nativeExportAnonymizedGpx");
+            std::ptr::null_mut()
+        }
+    }
+}
+
+#[no_mangle]
 pub extern "system" fn Java_dev_roadsense_android_core_RoadSenseNativeBridge_nativeDestroy(
     _env: JNIEnv,
     _class: JClass,
