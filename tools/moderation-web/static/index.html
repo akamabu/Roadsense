@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RoadSense — Kiểm duyệt biển báo cộng đồng</title>
+  <style>
+    :root { font-family: system-ui, -apple-system, sans-serif; color: #e2e8f0; background: #0f172a; }
+    body { margin: 0; padding: 24px; max-width: 1100px; margin-inline: auto; }
+    h1 { margin-top: 0; color: #f8fafc; }
+    .notice { background: #1e293b; border-left: 4px solid #f59e0b; padding: 12px 16px; border-radius: 6px; margin-bottom: 20px; font-size: 14px; }
+    .grid { display: grid; grid-template-columns: 1fr 1.4fr; gap: 20px; }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: #1e293b; padding: 18px; border-radius: 10px; border: 1px solid #334155; }
+    label { display: block; margin-top: 10px; font-size: 13px; color: #94a3b8; }
+    input, select, button { width: 100%; box-sizing: border-box; padding: 9px 10px; margin-top: 4px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; }
+    button { cursor: pointer; font-weight: 600; background: #2563eb; border-color: #2563eb; margin-top: 14px; }
+    button.approve { background: #16a34a; border-color: #16a34a; width: auto; margin-top: 6px; }
+    button.reject { background: #dc2626; border-color: #dc2626; width: auto; margin-top: 6px; }
+    button.secondary { background: #334155; border-color: #475569; width: auto; display: inline-block; margin-right: 8px; }
+    .report { border-bottom: 1px solid #334155; padding: 12px 0; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; background: #334155; }
+    .pill.approved { background: #166534; }
+    .pill.rejected { background: #991b1b; }
+    .pill.pending { background: #92400e; }
+    pre { background: #020617; padding: 12px; border-radius: 6px; overflow: auto; max-height: 280px; font-size: 12px; }
+    .err { color: #fca5a5; margin-top: 8px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h1>RoadSense — Báo cáo &amp; Kiểm duyệt Biển báo Việt Nam</h1>
+  <div class="notice">
+    <strong>Quy định dữ liệu &amp; bảo mật (Luật 91/2025/QH15 &amp; ODbL 1.0):</strong>
+    Không gửi ảnh chứa khuôn mặt, biển số xe chưa che mờ hoặc thông tin cá nhân định danh.
+    Mọi báo cáo đã duyệt được xuất theo chuẩn <code>sign-feature.schema.json</code> để đóng góp ngược về OpenStreetMap (<code>© OpenStreetMap contributors</code>).
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Gửi báo cáo mới</h2>
+      <label>Chọn biển theo QCVN 41:2024 / Camera</label>
+      <select id="qcvnSelect"></select>
+
+      <label>Kinh độ (lon, 102..118)</label>
+      <input id="lonInput" type="number" step="0.000001" value="106.700000" />
+
+      <label>Vĩ độ (lat, 8..24)</label>
+      <input id="latInput" type="number" step="0.000001" value="10.805400" />
+
+      <label>Giá trị số (tốc độ km/h hoặc tải trọng tấn, để trống nếu không có)</label>
+      <input id="valueInput" type="number" step="1" placeholder="60" />
+
+      <label>Hướng nhìn thấy biển (bearing 0..359 độ)</label>
+      <input id="bearingInput" type="number" min="0" max="359" placeholder="90" />
+
+      <label>URL ảnh đối chứng (Mapillary / Panoramax / KartaView — bắt buộc nếu là Camera)</label>
+      <input id="evidenceInput" type="text" placeholder="https://www.mapillary.com/app/?pKey=..." />
+
+      <label>Định danh ẩn danh người gửi (reporter_id)</label>
+      <input id="reporterInput" type="text" value="driver_anon_01" />
+
+      <button id="submitBtn">Gửi báo cáo</button>
+      <div id="submitError" class="err"></div>
+    </div>
+
+    <div class="card">
+      <h2>Hàng đợi kiểm duyệt</h2>
+      <label>Định danh người kiểm duyệt (khác người gửi)</label>
+      <input id="reviewerInput" type="text" value="mod_reviewer_02" />
+      <div id="reviewError" class="err"></div>
+      <div id="reportsList"></div>
+
+      <div style="margin-top: 16px;">
+        <button class="secondary" id="exportGeoJsonBtn">Xem GeoJSON đã duyệt</button>
+        <button class="secondary" id="exportOsmNotesBtn">Xem OSM Notes đề xuất</button>
+      </div>
+      <pre id="exportPreview">Nhấn nút xuất ở trên để xem GeoJSON hoặc OSM Notes...</pre>
+    </div>
+  </div>
+
+  <script>
+    let catalog = [];
+
+    async function loadCatalog() {
+      const res = await fetch("/api/qcvn-codes");
+      const data = await res.json();
+      catalog = data.codes || [];
+      const sel = document.getElementById("qcvnSelect");
+      sel.innerHTML = catalog.map((c, idx) =>
+        `<option value="${idx}">${c.code ? c.code : "[Camera]"} — ${c.name} (${c.kind})</option>`
+      ).join("");
+    }
+
+    async function loadReports() {
+      const res = await fetch("/api/reports");
+      const data = await res.json();
+      const box = document.getElementById("reportsList");
+      box.innerHTML = (data.reports || []).map((r) => `
+        <div class="report">
+          <div>
+            <span class="pill ${r.status}">${r.status}</span>
+            <strong>${r.qcvn_code || r.kind}</strong>
+            (${r.lat}, ${r.lon})${r.value != null ? " • " + r.value + " " + (r.unit || "") : ""}
+          </div>
+          <div style="font-size:12px;color:#94a3b8;margin-top:4px;">
+            id=${r.id} • reporter=${r.reporter_id} ${r.evidence_url ? "• có ảnh đối chứng" : ""}
+          </div>
+          <div>
+            <button class="approve" onclick="reviewReport('${r.id}', 'approve')">Duyệt</button>
+            <button class="reject" onclick="reviewReport('${r.id}', 'reject')">Từ chối</button>
+          </div>
+        </div>
+      `).join("") || "<p style='color:#94a3b8'>Chưa có báo cáo nào.</p>";
+    }
+
+    async function reviewReport(id, decision) {
+      const errBox = document.getElementById("reviewError");
+      errBox.textContent = "";
+      const reviewerId = document.getElementById("reviewerInput").value;
+      const res = await fetch(`/api/reports/${id}/review`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reviewer_id: reviewerId, decision })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errBox.textContent = data.error || "Lỗi kiểm duyệt";
+        return;
+      }
+      await loadReports();
+    }
+
+    document.getElementById("submitBtn").addEventListener("click", async () => {
+      const errBox = document.getElementById("submitError");
+      errBox.textContent = "";
+      const chosen = catalog[Number(document.getElementById("qcvnSelect").value)];
+      const body = {
+        kind: chosen.kind,
+        qcvn_code: chosen.code,
+        ends_at: chosen.ends_at,
+        lon: Number(document.getElementById("lonInput").value),
+        lat: Number(document.getElementById("latInput").value),
+        reporter_id: document.getElementById("reporterInput").value
+      };
+      const valRaw = document.getElementById("valueInput").value;
+      if (valRaw !== "") body.value = Number(valRaw);
+      const bearingRaw = document.getElementById("bearingInput").value;
+      if (bearingRaw !== "") body.bearing = Number(bearingRaw);
+      const evRaw = document.getElementById("evidenceInput").value.trim();
+      if (evRaw !== "") body.evidence_url = evRaw;
+
+      const res = await fetch("/api/reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errBox.textContent = data.error || "Lỗi gửi báo cáo";
+        return;
+      }
+      await loadReports();
+    });
+
+    document.getElementById("exportGeoJsonBtn").addEventListener("click", async () => {
+      const res = await fetch("/api/export/geojson");
+      document.getElementById("exportPreview").textContent = JSON.stringify(await res.json(), null, 2);
+    });
+
+    document.getElementById("exportOsmNotesBtn").addEventListener("click", async () => {
+      const res = await fetch("/api/export/osm-notes");
+      document.getElementById("exportPreview").textContent = JSON.stringify(await res.json(), null, 2);
+    });
+
+    loadCatalog().then(loadReports);
+  </script>
+</body>
+</html>

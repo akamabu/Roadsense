@@ -1,4 +1,4 @@
-.PHONY: test-spec test-data test-core test-replay test-watch test-all
+.PHONY: test-spec test-data test-core test-ffi test-replay test-watch test-android test-moderation test-all
 
 test-spec:
 	python3 spec/validate_specs.py
@@ -8,6 +8,18 @@ test-data:
 
 test-core:
 	cargo test --workspace
+
+test-ffi:
+	cargo build -p roadsense-ffi
+	diff -u core/roadsense-ffi/include/roadsense_ffi.h apps/ios/RoadSenseKit/Sources/CRoadSenseFFI/include/roadsense_ffi.h
+	@bin=$$(mktemp) && \
+	trap 'rm -f "$$bin"' EXIT && \
+	gcc -std=c11 -Wall -Wextra -Werror core/roadsense-ffi/tests/c_abi_smoke.c \
+		-Icore/roadsense-ffi/include -Ltarget/debug -lroadsense_ffi -o "$$bin" && \
+	LD_LIBRARY_PATH=target/debug "$$bin"
+	@if command -v clang >/dev/null 2>&1; then \
+		clang -std=c11 -Wall -Wextra -Werror -fsyntax-only core/roadsense-ffi/include/roadsense_ffi.h; \
+	fi
 
 test-replay:
 	cargo build -p gpx-replay
@@ -21,10 +33,13 @@ test-replay:
 	done
 
 test-watch:
-	@if [ -d apps/watch-huawei-lite/tests ]; then \
-		node --test apps/watch-huawei-lite/tests/*.test.mjs; \
-	else \
-		echo "apps/watch-huawei-lite/tests chưa được tạo."; \
-	fi
+	node --test apps/watch-huawei-lite/tests/*.test.mjs apps/watch-huawei-smart/tests/*.test.mjs
 
-test-all: test-spec test-data test-core test-replay test-watch
+test-android:
+	cargo build -p roadsense-ffi
+	gradle -p apps/android --no-daemon :wear-bridge:test :app:testDebugUnitTest :app:assembleDebug
+
+test-moderation:
+	python3 -m pytest -v tools/moderation-web/tests
+
+test-all: test-spec test-data test-core test-ffi test-replay test-watch test-android test-moderation

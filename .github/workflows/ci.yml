@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 jobs:
-  spec-and-python:
+  spec-data-and-moderation:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -23,12 +23,13 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r data-pipeline/osm-completeness/requirements.txt -r data-pipeline/province-pack/requirements.txt pyyaml
 
-      - name: Validate specs and run Python pipeline tests
+      - name: Validate specs, data pipelines, and moderation server
         run: |
           make test-spec
           make test-data
+          make test-moderation
 
-  rust-core-and-gpx-replay:
+  rust-core-ffi-and-replay:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -48,12 +49,13 @@ jobs:
             target/
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
 
-      - name: Run Rust unit tests and GPX golden replay
+      - name: Run Rust workspace tests, C ABI smoke test, and GPX golden replay
         run: |
           make test-core
+          make test-ffi
           make test-replay
 
-  watch-huawei-lite-tests:
+  watch-huawei-tests:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -64,5 +66,39 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Run Huawei Lite Wearable JS tests
+      - name: Run Huawei Lite & Smart Wearable tests
         run: make test-watch
+
+  android-gradle-and-jni:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Set up Gradle 8.8
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.8"
+
+      - name: Build Rust FFI, run Android/Wear JUnit & live JNI tests, and assemble debug APK
+        run: make test-android

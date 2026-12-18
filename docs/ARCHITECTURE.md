@@ -16,17 +16,17 @@ Bản nháp v0.1, dựa trên báo cáo nghiên cứu ngày 18/12/2026. Các con
                                                                   Live Activities)
 ```
 
-`core` không biết gì về đồng hồ. Nó phát ra sự kiện cảnh báo; mỗi adapter chuyển sự kiện thành gói tin theo [watch-payload.schema.json](../spec/watch-payload.schema.json).
+`core` (`roadsense-core`) không biết gì về đồng hồ; [`core/roadsense-ffi`](../core/roadsense-ffi/) bọc lõi qua C ABI & JNI dùng chung cho Android và Apple. Mỗi adapter chuyển trạng thái thành gói tin theo [`watch-payload.schema.json`](../spec/watch-payload.schema.json).
 
 ## Vì sao điện thoại làm phần nặng
 
 | Nền tảng đồng hồ | Ràng buộc chính | Hệ quả |
 |---|---|---|
 | Huawei WATCH GT / FIT (Lite Wearable) | Chỉ FA model (HML/CSS/JS); không chạy nền (về màn hình chính là bị hủy); không có API bất đồng bộ | Không đặt GPS hay tra cứu trên đồng hồ ([`apps/watch-huawei-lite`](../apps/watch-huawei-lite/)). Khi app đồng hồ không mở, bridge [`apps/android-wear-bridge`](../apps/android-wear-bridge/) tự động chuyển cảnh báo `lvl >= 2` sang kênh thông báo mẫu `NOTIFY` (tối đa 400 ký tự) |
-| Huawei WATCH 3/4/5, Ultimate (Smart Wearable) | HarmonyOS Stage Model (ArkTS); có tác vụ nền (`BackgroundMode.LOCATION`) | Có thể làm app đồng hồ đầy đủ hơn, vẫn ưu tiên nhận dữ liệu từ điện thoại |
-| Huawei, kênh Wear Engine | Tin P2P tối đa 1 KB; file tối đa 4 MB; đi qua Huawei Health | Gói tin thực tế tối đa **90 B** (`spec/examples/`) và **95 B** (`gpx-replay`), dưới mục tiêu < 256 B và giới hạn cứng < 1024 B |
-| Apple Watch | Chạy nền liên tục cần phiên định vị nền (`CLBackgroundActivitySession`); không dùng `HKWorkoutSession` hay `WKExtendedRuntimeSession` để giữ app lái xe chạy nền (dễ bị từ chối duyệt) | iPhone giữ GPS, đẩy cảnh báo sang Smart Stack bằng Live Activities; chỉ bật định vị nền trên đồng hồ khi người dùng mở app |
-| Apple Watch, rung | Mã rung dẫn đường chạy được ở nền chỉ khi có phiên định vị liên tục; cách nhau tối thiểu 100 ms | Dùng ít, đúng lúc |
+| Huawei WATCH 3/4/5, Ultimate (Smart Wearable) | HarmonyOS Stage Model (ArkTS); có tác vụ nền (`BackgroundMode.LOCATION`) | [`apps/watch-huawei-smart`](../apps/watch-huawei-smart/) ưu tiên nhận P2P từ điện thoại (kèm cảnh báo mất tín hiệu `> 10s`), chỉ bật GPS nền khi người dùng chủ động bật chế độ độc lập |
+| Huawei, kênh Wear Engine | Tin P2P tối đa 1 KB; file tối đa 4 MB; đi qua Huawei Health | Gói tin thực tế tối đa **90 B** (`spec/examples/`) và **95 B** (`gpx-replay`), dưới mục tiêu `< 256 B` và giới hạn cứng `< 1024 B` |
+| Apple Watch & iPhone | Chạy nền liên tục cần `CLBackgroundActivitySession`; không dùng `HKWorkoutSession` hay `WKExtendedRuntimeSession` để giữ app lái xe chạy nền (dễ bị từ chối duyệt) | [`apps/ios`](../apps/ios/) giữ GPS và đẩy Smart Stack bằng Live Activities ([`RoadSenseLiveActivity`](../apps/ios/WidgetExtension/RoadSenseLiveActivity.swift)); [`apps/watch-apple`](../apps/watch-apple/) chỉ bật `CLBackgroundActivitySession` khi mở app |
+| Apple Watch, rung | Mã rung dẫn đường chạy được ở nền chỉ khi có phiên định vị liên tục; cách nhau tối thiểu 100 ms | [`HapticThrottle`](../apps/ios/RoadSenseKit/Sources/RoadSenseKit/HapticThrottle.swift) cưỡng chế khoảng nghỉ `>= 100 ms` giữa các lần rung |
 
 ## Mức cảnh báo (`lvl`)
 

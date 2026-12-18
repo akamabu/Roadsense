@@ -1,0 +1,5 @@
+module CRoadSenseFFI [system] {
+    header "include/roadsense_ffi.h"
+    link "roadsense_ffi"
+    export *
+}
