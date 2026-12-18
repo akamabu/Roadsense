@@ -1,0 +1,27 @@
+{
+  "vehicle": "car_light",
+  "in_urban": false,
+  "events": [
+    {
+      "event_type": "sign_approaching",
+      "sign_id": "osm:node/301-r420",
+      "level": 2
+    },
+    {
+      "event_type": "entered_urban",
+      "limit_kmh": 50
+    },
+    {
+      "event_type": "sign_approaching",
+      "sign_id": "osm:node/302-r421"
+    },
+    {
+      "event_type": "exited_urban",
+      "limit_kmh": 80
+    }
+  ],
+  "final_state": {
+    "speed_limit_kmh": 80,
+    "in_urban": false
+  }
+}

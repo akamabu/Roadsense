@@ -1,0 +1,19 @@
+{
+  "vehicle": "car_light",
+  "in_urban": false,
+  "forbidden_sign_ids": [
+    "osm:node/402-spd40",
+    "osm:node/402-cam-gom",
+    "osm:node/403-cam-opp"
+  ],
+  "events": [
+    {
+      "event_type": "sign_approaching",
+      "sign_id": "osm:node/401-rest"
+    }
+  ],
+  "final_state": {
+    "speed_limit_kmh": 80,
+    "in_urban": false
+  }
+}

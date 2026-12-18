@@ -1,0 +1,55 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6,
+          10.9025
+        ]
+      },
+      "properties": {
+        "id": "osm:node/301-r420",
+        "kind": "urban_start",
+        "qcvn_code": "R.420",
+        "value": 50,
+        "unit": "km/h",
+        "bearing": 0,
+        "bearing_tol": 45,
+        "way": {
+          "osm_way": 301,
+          "direction": "forward"
+        },
+        "ends_at": "end_sign",
+        "source": "osm"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6,
+          10.909
+        ]
+      },
+      "properties": {
+        "id": "osm:node/302-r421",
+        "kind": "urban_end",
+        "qcvn_code": "R.421",
+        "value": 80,
+        "unit": "km/h",
+        "bearing": 0,
+        "bearing_tol": 45,
+        "way": {
+          "osm_way": 302,
+          "direction": "forward"
+        },
+        "ends_at": "none",
+        "source": "osm"
+      }
+    }
+  ]
+}

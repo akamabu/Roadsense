@@ -1,0 +1,103 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7,
+          10.8054
+        ]
+      },
+      "properties": {
+        "id": "osm:node/101-spd100",
+        "kind": "speed_limit",
+        "qcvn_code": "P.127",
+        "value": 100,
+        "unit": "km/h",
+        "bearing": 0,
+        "bearing_tol": 45,
+        "way": {
+          "osm_way": 101,
+          "direction": "forward"
+        },
+        "ends_at": "end_sign",
+        "source": "osm"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7,
+          10.8099
+        ]
+      },
+      "properties": {
+        "id": "osm:node/101-cam",
+        "kind": "speed_camera",
+        "qcvn_code": null,
+        "value": 100,
+        "unit": "km/h",
+        "bearing": 0,
+        "bearing_tol": 45,
+        "way": {
+          "osm_way": 101,
+          "direction": "forward"
+        },
+        "ends_at": "none",
+        "source": "osm"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6998,
+          10.8099
+        ]
+      },
+      "properties": {
+        "id": "osm:node/102-cam-opp",
+        "kind": "speed_camera",
+        "qcvn_code": null,
+        "value": 100,
+        "unit": "km/h",
+        "bearing": 180,
+        "bearing_tol": 45,
+        "way": {
+          "osm_way": 102,
+          "direction": "forward"
+        },
+        "ends_at": "none",
+        "source": "osm"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7,
+          10.8153
+        ]
+      },
+      "properties": {
+        "id": "osm:node/103-toll",
+        "kind": "toll",
+        "qcvn_code": "IE.472a",
+        "bearing": 0,
+        "bearing_tol": 45,
+        "way": {
+          "osm_way": 101,
+          "direction": "forward"
+        },
+        "ends_at": "none",
+        "source": "osm"
+      }
+    }
+  ]
+}

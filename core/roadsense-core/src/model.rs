@@ -1,0 +1,256 @@
+use serde::{Deserialize, Serialize};
+use crate::speed_rules::VehicleClass;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SignKind {
+    SpeedLimit,
+    SpeedLimitEnd,
+    UrbanStart,
+    UrbanEnd,
+    NoOvertaking,
+    NoOvertakingEnd,
+    SpeedCamera,
+    AverageSpeedCamera,
+    Toll,
+    RestArea,
+    NoTurn,
+    NoUTurn,
+    WeightLimit,
+    RestrictionEndAll,
+}
+
+impl SignKind {
+    pub fn watch_code(&self) -> &'static str {
+        match self {
+            Self::SpeedLimit | Self::SpeedLimitEnd | Self::RestrictionEndAll => "spd",
+            Self::SpeedCamera => "cam",
+            Self::AverageSpeedCamera => "avg",
+            Self::UrbanStart => "urb_s",
+            Self::UrbanEnd => "urb_e",
+            Self::NoOvertaking => "ovt",
+            Self::NoOvertakingEnd => "ovt_e",
+            Self::Toll => "toll",
+            Self::RestArea => "rest",
+            Self::NoTurn | Self::NoUTurn => "turn",
+            Self::WeightLimit => "wt",
+        }
+    }
+
+    pub fn label_vi(&self) -> &'static str {
+        match self {
+            Self::SpeedLimit => "Tốc độ tối đa",
+            Self::SpeedLimitEnd => "Hết giới hạn tốc độ",
+            Self::UrbanStart => "Vào khu đông dân cư",
+            Self::UrbanEnd => "Hết khu đông dân cư",
+            Self::NoOvertaking => "Cấm vượt",
+            Self::NoOvertakingEnd => "Hết cấm vượt",
+            Self::SpeedCamera => "Camera giám sát tốc độ",
+            Self::AverageSpeedCamera => "Đo tốc độ trung bình",
+            Self::Toll => "Trạm thu phí",
+            Self::RestArea => "Trạm dừng nghỉ",
+            Self::NoTurn => "Cấm rẽ",
+            Self::NoUTurn => "Cấm quay đầu",
+            Self::WeightLimit => "Hạn chế tải trọng",
+            Self::RestrictionEndAll => "Hết tất cả lệnh cấm",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WayDirection {
+    Forward,
+    Backward,
+    Both,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EndsAt {
+    NextIntersection,
+    EndSign,
+    None,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AppliesTo {
+    #[serde(default)]
+    pub vehicles: Vec<String>,
+    #[serde(default)]
+    pub lanes: Option<Vec<u8>>,
+    #[serde(default)]
+    pub time: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WayRef {
+    pub osm_way: i64,
+    pub direction: WayDirection,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SectionMeta {
+    pub section_id: String,
+    pub role: String,
+    #[serde(default)]
+    pub pair_id: Option<String>,
+    #[serde(default)]
+    pub length_m: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SignProperties {
+    pub id: String,
+    pub kind: SignKind,
+    #[serde(default)]
+    pub qcvn_code: Option<String>,
+    #[serde(default)]
+    pub qcvn_version: Option<String>,
+    #[serde(default)]
+    pub value: Option<f64>,
+    #[serde(default)]
+    pub unit: Option<String>,
+    #[serde(default)]
+    pub applies_to: Option<AppliesTo>,
+    #[serde(default)]
+    pub bearing: Option<u16>,
+    #[serde(default)]
+    pub bearing_tol: Option<u16>,
+    #[serde(default)]
+    pub way: Option<WayRef>,
+    #[serde(default)]
+    pub ends_at: Option<EndsAt>,
+    #[serde(default)]
+    pub section: Option<SectionMeta>,
+    pub source: String,
+    #[serde(default)]
+    pub confidence: Option<f64>,
+    #[serde(default)]
+    pub verified_by: Option<u32>,
+    #[serde(default)]
+    pub last_verified: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SignFeature {
+    pub id: String,
+    pub lon: f64,
+    pub lat: f64,
+    pub properties: SignProperties,
+}
+
+impl SignFeature {
+    pub fn applies_to_vehicle(&self, vc: VehicleClass) -> bool {
+        match &self.properties.applies_to {
+            Some(a) if !a.vehicles.is_empty() => vc.matches_applies_to(&a.vehicles),
+            _ => true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RoadSegment {
+    pub osm_way: i64,
+    pub highway: String,
+    pub oneway: bool,
+    pub lanes: Option<u8>,
+    pub is_dual_carriageway: bool,
+    pub maxspeed: Option<u16>,
+    pub maxspeed_forward: Option<u16>,
+    pub maxspeed_backward: Option<u16>,
+    pub overtaking: Option<String>,
+    pub name: Option<String>,
+    pub ref_code: Option<String>,
+    /// Chuỗi tọa độ (lon, lat).
+    pub coordinates: Vec<(f64, f64)>,
+}
+
+impl RoadSegment {
+    pub fn explicit_maxspeed(&self, travel_forward: bool) -> Option<u16> {
+        if travel_forward {
+            self.maxspeed_forward.or(self.maxspeed)
+        } else {
+            self.maxspeed_backward.or(self.maxspeed)
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub struct GpsFix {
+    pub timestamp_ms: i64,
+    pub lat: f64,
+    pub lon: f64,
+    pub speed_kmh: f64,
+    pub heading_deg: f64,
+    pub accuracy_m: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RoadState {
+    pub matched_way: Option<i64>,
+    pub travel_forward: bool,
+    pub speed_limit_kmh: Option<u16>,
+    pub min_speed_kmh: Option<u16>,
+    pub in_urban: bool,
+    pub no_overtaking: bool,
+    pub gps_degraded: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UpcomingSign {
+    pub id: String,
+    pub kind: SignKind,
+    pub qcvn_code: Option<String>,
+    pub distance_m: u16,
+    pub value: Option<f64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[repr(u8)]
+pub enum AlertLevel {
+    Normal = 0,
+    Info = 1,
+    Warning = 2,
+    Overspeed = 3,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AlertEvent {
+    pub timestamp_ms: i64,
+    pub event_type: String,
+    pub sign_id: Option<String>,
+    pub kind: Option<SignKind>,
+    pub level: AlertLevel,
+    pub distance_m: Option<u16>,
+    pub limit_kmh: Option<u16>,
+    pub message_vi: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WatchNextAlert {
+    pub k: String,
+    pub d: u16,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lim: Option<u16>,
+}
+
+/// Gói tin gọn dưới 256 byte (giới hạn cứng < 1024 byte) tuân theo `spec/watch-payload.schema.json`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WatchPayload {
+    pub v: u8,
+    pub spd: u16,
+    pub lim: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub urb: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ovt: Option<bool>,
+    pub nxt: Option<WatchNextAlert>,
+    pub lvl: u8,
+}
+
+impl WatchPayload {
+    pub fn to_minified_json(&self) -> Result<String, serde_json::Error> {
+        serde_json::to_string(self)
+    }
+}

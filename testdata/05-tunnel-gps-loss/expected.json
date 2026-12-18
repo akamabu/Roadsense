@@ -1,0 +1,28 @@
+{
+  "vehicle": "car_light",
+  "in_urban": false,
+  "min_degraded_steps": 3,
+  "events": [
+    {
+      "event_type": "sign_approaching",
+      "sign_id": "osm:node/501-spd60",
+      "limit_kmh": 60
+    },
+    {
+      "event_type": "speed_limit_changed",
+      "limit_kmh": 60
+    },
+    {
+      "event_type": "sign_approaching",
+      "sign_id": "osm:node/501-dp134"
+    },
+    {
+      "event_type": "speed_limit_changed",
+      "limit_kmh": 90
+    }
+  ],
+  "final_state": {
+    "speed_limit_kmh": 90,
+    "in_urban": false
+  }
+}

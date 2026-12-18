@@ -1,0 +1,36 @@
+{
+  "vehicle": "car_light",
+  "in_urban": false,
+  "forbidden_sign_ids": [
+    "osm:node/102-cam-opp"
+  ],
+  "events": [
+    {
+      "event_type": "sign_approaching",
+      "sign_id": "osm:node/101-spd100",
+      "limit_kmh": 100
+    },
+    {
+      "event_type": "speed_limit_changed",
+      "limit_kmh": 100
+    },
+    {
+      "event_type": "overspeed_started",
+      "level": 3,
+      "limit_kmh": 100
+    },
+    {
+      "event_type": "sign_approaching",
+      "sign_id": "osm:node/101-cam",
+      "level": 2
+    },
+    {
+      "event_type": "sign_approaching",
+      "sign_id": "osm:node/103-toll"
+    }
+  ],
+  "final_state": {
+    "speed_limit_kmh": 100,
+    "in_urban": false
+  }
+}

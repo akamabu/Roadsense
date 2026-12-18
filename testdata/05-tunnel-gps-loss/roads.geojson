@@ -1,0 +1,51 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.72,
+            10.77
+          ],
+          [
+            106.72,
+            10.783
+          ]
+        ]
+      },
+      "properties": {
+        "osm_way": 501,
+        "highway": "trunk",
+        "oneway": true,
+        "lanes": 2,
+        "is_dual_carriageway": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.7199,
+            10.774
+          ],
+          [
+            106.7199,
+            10.779
+          ]
+        ]
+      },
+      "properties": {
+        "osm_way": 502,
+        "highway": "secondary",
+        "oneway": false,
+        "lanes": 2,
+        "maxspeed": 40
+      }
+    }
+  ]
+}

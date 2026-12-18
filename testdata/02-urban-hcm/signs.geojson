@@ -1,0 +1,53 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.68,
+          10.7525
+        ]
+      },
+      "properties": {
+        "id": "osm:node/201-spd50",
+        "kind": "speed_limit",
+        "qcvn_code": "P.127",
+        "value": 50,
+        "unit": "km/h",
+        "bearing": 0,
+        "bearing_tol": 45,
+        "way": {
+          "osm_way": 201,
+          "direction": "forward"
+        },
+        "ends_at": "next_intersection",
+        "source": "osm"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.68,
+          10.754
+        ]
+      },
+      "properties": {
+        "id": "osm:node/201-noturn",
+        "kind": "no_turn",
+        "qcvn_code": "P.123a",
+        "bearing": 0,
+        "bearing_tol": 45,
+        "way": {
+          "osm_way": 201,
+          "direction": "forward"
+        },
+        "ends_at": "none",
+        "source": "osm"
+      }
+    }
+  ]
+}

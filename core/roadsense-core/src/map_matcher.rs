@@ -1,0 +1,854 @@
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::io::Read;
+use std::path::Path;
+
+use flate2::read::GzDecoder;
+use serde::Deserialize;
+
+use crate::geo::{angle_diff_deg, haversine_m, polyline_length_m, project_point_on_polyline};
+use crate::model::{
+    EndsAt, GpsFix, RoadSegment, RoadState, SignFeature, SignKind, SignProperties, UpcomingSign,
+    WayDirection,
+};
+use crate::speed_rules::{RoadType, SpeedRules, VehicleClass};
+
+#[derive(Debug, Clone)]
+struct RoadNodeMeta {
+    total_length_m: f64,
+    start_key: (i64, i64),
+    end_key: (i64, i64),
+    /// Các vị trí along_m trên road có nút giao bậc >= 3 (tính cả đầu/cuối nếu bậc >= 3).
+    intersection_alongs_m: Vec<f64>,
+}
+
+#[derive(Debug, Clone)]
+struct SignProjection {
+    sign_idx: usize,
+    road_idx: usize,
+    along_m: f64,
+    forward_match: bool,
+    backward_match: bool,
+}
+
+#[derive(Debug, Clone)]
+struct ActiveSignOverride {
+    limit_kmh: u16,
+    ends_at: EndsAt,
+    source_id: String,
+}
+
+#[derive(Debug, Clone)]
+struct ActiveNoOvertaking {
+    ends_at: EndsAt,
+}
+
+#[derive(Debug, Clone)]
+pub struct MatchStepOutput {
+    pub state: RoadState,
+    pub upcoming: Vec<UpcomingSign>,
+    pub crossed_signs: Vec<(SignFeature, f64)>,
+}
+
+#[derive(Debug, Clone)]
+pub struct MapConfig {
+    pub lookahead_m: f64,
+    pub max_snap_distance_m: f64,
+    pub max_accuracy_m: f64,
+    pub max_gps_gap_ms: i64,
+}
+
+impl Default for MapConfig {
+    fn default() -> Self {
+        Self {
+            lookahead_m: 1200.0,
+            max_snap_distance_m: 45.0,
+            max_accuracy_m: 35.0,
+            max_gps_gap_ms: 3_500,
+        }
+    }
+}
+
+fn coord_key(lon: f64, lat: f64) -> (i64, i64) {
+    // ~1.1 m grid để nối đầu/cuối way ở giao lộ
+    ((lon * 100_000.0).round() as i64, (lat * 100_000.0).round() as i64)
+}
+
+/// Bộ đồ thị đường + vị trí biển báo gắn trước vào các đoạn đường.
+pub struct RoadNetwork {
+    pub roads: Vec<RoadSegment>,
+    pub signs: Vec<SignFeature>,
+    road_meta: Vec<RoadNodeMeta>,
+    node_to_roads: HashMap<(i64, i64), Vec<usize>>,
+    sign_projections: Vec<SignProjection>,
+    road_signs: Vec<Vec<usize>>, // road_idx -> indices into sign_projections
+}
+
+impl RoadNetwork {
+    pub fn new(roads: Vec<RoadSegment>, signs: Vec<SignFeature>) -> Self {
+        let mut way_to_indices: HashMap<i64, Vec<usize>> = HashMap::new();
+        let mut vertex_ways: HashMap<(i64, i64), HashSet<i64>> = HashMap::new();
+        let mut node_to_roads: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
+        let mut endpoint_degree: HashMap<(i64, i64), usize> = HashMap::new();
+
+        for (idx, road) in roads.iter().enumerate() {
+            way_to_indices.entry(road.osm_way).or_default().push(idx);
+            if let (Some(first), Some(last)) = (road.coordinates.first(), road.coordinates.last()) {
+                let sk = coord_key(first.0, first.1);
+                let ek = coord_key(last.0, last.1);
+                node_to_roads.entry(sk).or_default().push(idx);
+                if ek != sk {
+                    node_to_roads.entry(ek).or_default().push(idx);
+                }
+                *endpoint_degree.entry(sk).or_insert(0) += 1;
+                *endpoint_degree.entry(ek).or_insert(0) += 1;
+            }
+            for &(lon, lat) in &road.coordinates {
+                vertex_ways.entry(coord_key(lon, lat)).or_default().insert(road.osm_way);
+            }
+        }
+
+        let mut road_meta = Vec::with_capacity(roads.len());
+        for road in &roads {
+            let total_length_m = polyline_length_m(&road.coordinates);
+            let (start_key, end_key) = match (road.coordinates.first(), road.coordinates.last()) {
+                (Some(f), Some(l)) => (coord_key(f.0, f.1), coord_key(l.0, l.1)),
+                _ => ((0, 0), (0, 0)),
+            };
+            let mut intersection_alongs_m = Vec::new();
+            let mut cum = 0.0_f64;
+            for v_idx in 0..road.coordinates.len() {
+                if v_idx > 0 {
+                    let prev = road.coordinates[v_idx - 1];
+                    let curr = road.coordinates[v_idx];
+                    cum += haversine_m(prev.1, prev.0, curr.1, curr.0);
+                }
+                let k = coord_key(road.coordinates[v_idx].0, road.coordinates[v_idx].1);
+                let distinct_ways = vertex_ways.get(&k).map(|s| s.len()).unwrap_or(0);
+                let deg = endpoint_degree.get(&k).copied().unwrap_or(0);
+                // Giao lộ thực sự: >= 3 nhánh gặp nhau tại điểm nút, hoặc đỉnh chung của >= 2 osm_way khác nhau ở phần giữa đường
+                let is_mid_junction = v_idx > 0 && v_idx + 1 < road.coordinates.len() && distinct_ways >= 2;
+                let is_end_junction = (v_idx == 0 || v_idx + 1 == road.coordinates.len()) && (deg >= 3 || distinct_ways >= 3);
+                if is_mid_junction || is_end_junction {
+                    intersection_alongs_m.push(cum);
+                }
+            }
+            road_meta.push(RoadNodeMeta {
+                total_length_m,
+                start_key,
+                end_key,
+                intersection_alongs_m,
+            });
+        }
+
+        // Gắn trước mỗi biển vào đoạn đường sở hữu (hoặc gần nhất trong phạm vi 25 m)
+        let mut sign_projections = Vec::new();
+        let mut road_signs: Vec<Vec<usize>> = vec![Vec::new(); roads.len()];
+
+        for (s_idx, sign) in signs.iter().enumerate() {
+            let candidates: Vec<usize> = match &sign.properties.way {
+                Some(wref) => way_to_indices.get(&wref.osm_way).cloned().unwrap_or_default(),
+                None => (0..roads.len()).collect(),
+            };
+
+            let mut best_match: Option<(usize, f64, f64, f64)> = None;
+            for r_idx in candidates {
+                if let Some(proj) = project_point_on_polyline(sign.lat, sign.lon, &roads[r_idx].coordinates) {
+                    if proj.distance_m <= 30.0 {
+                        let better = match best_match {
+                            None => true,
+                            Some((_, d, _, _)) => proj.distance_m < d,
+                        };
+                        if better {
+                            best_match = Some((r_idx, proj.distance_m, proj.along_m, proj.segment_bearing_deg));
+                        }
+                    }
+                }
+            }
+
+            if let Some((r_idx, _, along_m, seg_bearing)) = best_match {
+                let (fwd, bwd) = match &sign.properties.way {
+                    Some(wref) => match wref.direction {
+                        WayDirection::Forward => (true, false),
+                        WayDirection::Backward => (false, true),
+                        WayDirection::Both => (true, true),
+                    },
+                    None => match sign.properties.bearing {
+                        Some(b) => {
+                            let tol = sign.properties.bearing_tol.unwrap_or(45) as f64;
+                            let rev_seg = (seg_bearing + 180.0) % 360.0;
+                            (
+                                angle_diff_deg(b as f64, seg_bearing) <= tol,
+                                angle_diff_deg(b as f64, rev_seg) <= tol,
+                            )
+                        }
+                        None => (true, true),
+                    },
+                };
+                let sp_idx = sign_projections.len();
+                sign_projections.push(SignProjection {
+                    sign_idx: s_idx,
+                    road_idx: r_idx,
+                    along_m,
+                    forward_match: fwd,
+                    backward_match: bwd,
+                });
+                road_signs[r_idx].push(sp_idx);
+            }
+        }
+
+        Self {
+            roads,
+            signs,
+            road_meta,
+            node_to_roads,
+            sign_projections,
+            road_signs,
+        }
+    }
+
+    pub fn from_geojson_files(roads_path: &Path, signs_path: &Path) -> Result<Self, String> {
+        let roads = load_roads_geojson(roads_path)?;
+        let signs = load_signs_geojson(signs_path)?;
+        Ok(Self::new(roads, signs))
+    }
+
+    fn connected_downstream(
+        &self,
+        start_road: usize,
+        start_along_m: f64,
+        start_forward: bool,
+        max_dist_m: f64,
+    ) -> Vec<(usize, bool, f64, f64)> {
+        // Trả về danh sách (road_idx, travel_forward, entry_along_m, dist_offset_m_before_road)
+        let mut results = Vec::new();
+        let mut visited: HashSet<(usize, bool)> = HashSet::new();
+        let mut queue: VecDeque<(usize, bool, f64, f64)> = VecDeque::new();
+
+        queue.push_back((start_road, start_forward, start_along_m, 0.0));
+        visited.insert((start_road, start_forward));
+
+        while let Some((r_idx, fwd, entry_along, base_dist)) = queue.pop_front() {
+            results.push((r_idx, fwd, entry_along, base_dist));
+            let meta = &self.road_meta[r_idx];
+            let rem_on_road = if fwd {
+                (meta.total_length_m - entry_along).max(0.0)
+            } else {
+                entry_along.max(0.0)
+            };
+            let next_base = base_dist + rem_on_road;
+            if next_base >= max_dist_m {
+                continue;
+            }
+
+            let exit_node = if fwd { meta.end_key } else { meta.start_key };
+            let exit_bearing = segment_end_bearing(&self.roads[r_idx].coordinates, fwd);
+
+            if let Some(neighbors) = self.node_to_roads.get(&exit_node) {
+                for &nr_idx in neighbors {
+                    if nr_idx == r_idx {
+                        continue;
+                    }
+                    let n_meta = &self.road_meta[nr_idx];
+                    let n_road = &self.roads[nr_idx];
+                    // Xác định hướng đi vào nr_idx từ exit_node
+                    let candidates: [(bool, f64); 2] = [
+                        (true, 0.0),
+                        (false, n_meta.total_length_m),
+                    ];
+                    for (n_fwd, n_entry_along) in candidates {
+                        let n_entry_key = if n_fwd { n_meta.start_key } else { n_meta.end_key };
+                        if n_entry_key != exit_node {
+                            continue;
+                        }
+                        if n_road.oneway && !n_fwd {
+                            continue;
+                        }
+                        let n_bearing = segment_start_bearing(&n_road.coordinates, n_fwd);
+                        // Chỉ đi tiếp theo hành lang cùng hướng (tránh rẽ 90 độ sang đường nhánh không phải tuyến đang chạy)
+                        if angle_diff_deg(exit_bearing, n_bearing) <= 65.0 && visited.insert((nr_idx, n_fwd)) {
+                            queue.push_back((nr_idx, n_fwd, n_entry_along, next_base));
+                        }
+                    }
+                }
+            }
+        }
+        results
+    }
+}
+
+fn segment_start_bearing(coords: &[(f64, f64)], forward: bool) -> f64 {
+    if coords.len() < 2 {
+        return 0.0;
+    }
+    if forward {
+        crate::geo::bearing_deg(coords[0].1, coords[0].0, coords[1].1, coords[1].0)
+    } else {
+        let n = coords.len();
+        crate::geo::bearing_deg(coords[n - 1].1, coords[n - 1].0, coords[n - 2].1, coords[n - 2].0)
+    }
+}
+
+fn segment_end_bearing(coords: &[(f64, f64)], forward: bool) -> f64 {
+    if coords.len() < 2 {
+        return 0.0;
+    }
+    if forward {
+        let n = coords.len();
+        crate::geo::bearing_deg(coords[n - 2].1, coords[n - 2].0, coords[n - 1].1, coords[n - 1].0)
+    } else {
+        crate::geo::bearing_deg(coords[1].1, coords[1].0, coords[0].1, coords[0].0)
+    }
+}
+
+pub struct MapMatcher<'a> {
+    network: &'a RoadNetwork,
+    rules: &'a SpeedRules,
+    vehicle: VehicleClass,
+    config: MapConfig,
+
+    matched_road_idx: Option<usize>,
+    travel_forward: bool,
+    last_along_m: f64,
+    last_heading_deg: f64,
+    last_speed_kmh: f64,
+    last_timestamp_ms: Option<i64>,
+
+    in_urban: bool,
+    no_overtaking: Option<ActiveNoOvertaking>,
+    posted_speed: Option<ActiveSignOverride>,
+    passed_signs: HashSet<String>,
+}
+
+impl<'a> MapMatcher<'a> {
+    pub fn new(
+        network: &'a RoadNetwork,
+        rules: &'a SpeedRules,
+        vehicle: VehicleClass,
+        config: MapConfig,
+        initial_urban: bool,
+    ) -> Self {
+        Self {
+            network,
+            rules,
+            vehicle,
+            config,
+            matched_road_idx: None,
+            travel_forward: true,
+            last_along_m: 0.0,
+            last_heading_deg: 0.0,
+            last_speed_kmh: 0.0,
+            last_timestamp_ms: None,
+            in_urban: initial_urban,
+            no_overtaking: None,
+            posted_speed: None,
+            passed_signs: HashSet::new(),
+        }
+    }
+
+    pub fn step(&mut self, fix: GpsFix) -> MatchStepOutput {
+        let time_gap_ms = self
+            .last_timestamp_ms
+            .map(|prev| fix.timestamp_ms.saturating_sub(prev))
+            .unwrap_or(0);
+
+        let gps_degraded = fix.accuracy_m > self.config.max_accuracy_m
+            || (self.last_timestamp_ms.is_some() && time_gap_ms > self.config.max_gps_gap_ms);
+
+        let prev_road_idx = self.matched_road_idx;
+        let prev_along_m = self.last_along_m;
+        let prev_forward = self.travel_forward;
+
+        if gps_degraded && prev_road_idx.is_some() {
+            // Chế độ suy diễn ngắn (dead-reckoning) trong hầm / GPS nhiễu nặng:
+            // giữ nguyên đoạn đường và giới hạn hiện tại, không nhảy sang đường trên mặt đất.
+            let r_idx = prev_road_idx.unwrap();
+            let dt_s = (time_gap_ms.max(0) as f64) / 1000.0;
+            let spd_mps = (if fix.speed_kmh > 0.5 { fix.speed_kmh } else { self.last_speed_kmh }) / 3.6;
+            let meta = &self.network.road_meta[r_idx];
+            if self.travel_forward {
+                self.last_along_m = (self.last_along_m + spd_mps * dt_s).min(meta.total_length_m);
+            } else {
+                self.last_along_m = (self.last_along_m - spd_mps * dt_s).max(0.0);
+            }
+            self.last_timestamp_ms = Some(fix.timestamp_ms);
+            if fix.speed_kmh > 0.5 {
+                self.last_speed_kmh = fix.speed_kmh;
+            }
+            let upcoming = self.collect_upcoming(r_idx, self.last_along_m, self.travel_forward);
+            let state = self.build_state(Some(r_idx), true);
+            return MatchStepOutput {
+                state,
+                upcoming,
+                crossed_signs: Vec::new(),
+            };
+        }
+
+        // Tìm đoạn đường khớp nhất có tính hướng & liên tục
+        let best = self.snap_to_road(&fix);
+        let mut crossed_signs = Vec::new();
+
+        if let Some((r_idx, fwd, along_m, seg_bearing)) = best {
+            self.matched_road_idx = Some(r_idx);
+            self.travel_forward = fwd;
+            self.last_along_m = along_m;
+            self.last_heading_deg = if fix.speed_kmh >= 3.0 {
+                fix.heading_deg
+            } else {
+                seg_bearing
+            };
+            self.last_speed_kmh = fix.speed_kmh;
+            self.last_timestamp_ms = Some(fix.timestamp_ms);
+
+            // Kiểm tra có đi qua nút giao bậc >= 3 kể từ bước trước không -> hết hiệu lực NextIntersection
+            if let Some(pr_idx) = prev_road_idx {
+                if self.crossed_intersection(pr_idx, prev_along_m, prev_forward, r_idx, along_m, fwd) {
+                    if let Some(ps) = &self.posted_speed {
+                        if ps.ends_at == EndsAt::NextIntersection {
+                            self.posted_speed = None;
+                        }
+                    }
+                    if let Some(no_ovt) = &self.no_overtaking {
+                        if no_ovt.ends_at == EndsAt::NextIntersection {
+                            self.no_overtaking = None;
+                        }
+                    }
+                }
+            }
+
+            // Kiểm tra các biển vừa đi qua trên đoạn đường
+            crossed_signs = self.detect_crossed_signs(r_idx, prev_road_idx, prev_along_m, along_m, fwd);
+            for (sf, _) in &crossed_signs {
+                self.apply_crossed_sign(sf);
+            }
+
+            let upcoming = self.collect_upcoming(r_idx, along_m, fwd);
+            let state = self.build_state(Some(r_idx), gps_degraded);
+            MatchStepOutput {
+                state,
+                upcoming,
+                crossed_signs,
+            }
+        } else {
+            self.last_timestamp_ms = Some(fix.timestamp_ms);
+            let state = self.build_state(self.matched_road_idx, gps_degraded);
+            MatchStepOutput {
+                state,
+                upcoming: Vec::new(),
+                crossed_signs,
+            }
+        }
+    }
+
+    fn snap_to_road(&self, fix: &GpsFix) -> Option<(usize, bool, f64, f64)> {
+        let mut best_score = f64::INFINITY;
+        let mut best: Option<(usize, bool, f64, f64)> = None;
+
+        let prev_neighbors: HashSet<usize> = match self.matched_road_idx {
+            Some(pr) => {
+                let meta = &self.network.road_meta[pr];
+                let mut s = HashSet::new();
+                s.insert(pr);
+                if let Some(list) = self.network.node_to_roads.get(&meta.start_key) {
+                    s.extend(list.iter().copied());
+                }
+                if let Some(list) = self.network.node_to_roads.get(&meta.end_key) {
+                    s.extend(list.iter().copied());
+                }
+                s
+            }
+            None => HashSet::new(),
+        };
+
+        for (r_idx, road) in self.network.roads.iter().enumerate() {
+            let Some(proj) = project_point_on_polyline(fix.lat, fix.lon, &road.coordinates) else {
+                continue;
+            };
+            if proj.distance_m > self.config.max_snap_distance_m {
+                continue;
+            }
+
+            let fwd_diff = angle_diff_deg(fix.heading_deg, proj.segment_bearing_deg);
+            let bwd_bearing = (proj.segment_bearing_deg + 180.0) % 360.0;
+            let bwd_diff = angle_diff_deg(fix.heading_deg, bwd_bearing);
+
+            let (travel_forward, heading_diff, travel_bearing) = if road.oneway {
+                // Cấm bám vào chiều ngược lại của đường một chiều / cao tốc
+                if fwd_diff > 75.0 {
+                    continue;
+                }
+                (true, fwd_diff, proj.segment_bearing_deg)
+            } else if fwd_diff <= bwd_diff {
+                (true, fwd_diff, proj.segment_bearing_deg)
+            } else {
+                (false, bwd_diff, bwd_bearing)
+            };
+
+            if heading_diff > 85.0 {
+                continue;
+            }
+
+            let mut score = proj.distance_m + heading_diff * 0.35;
+            if let Some(pr_idx) = self.matched_road_idx {
+                if r_idx == pr_idx {
+                    score -= 14.0;
+                } else if prev_neighbors.contains(&r_idx) {
+                    score -= 10.0;
+                }
+            }
+
+            if score < best_score {
+                best_score = score;
+                best = Some((r_idx, travel_forward, proj.along_m, travel_bearing));
+            }
+        }
+        best
+    }
+
+    fn crossed_intersection(
+        &self,
+        prev_idx: usize,
+        prev_along: f64,
+        _prev_fwd: bool,
+        curr_idx: usize,
+        curr_along: f64,
+        curr_fwd: bool,
+    ) -> bool {
+        if prev_idx != curr_idx {
+            let meta_prev = &self.network.road_meta[prev_idx];
+            let junction_key = if _prev_fwd {
+                meta_prev.end_key
+            } else {
+                meta_prev.start_key
+            };
+            if let Some(list) = self.network.node_to_roads.get(&junction_key) {
+                let distinct_ways: HashSet<i64> = list
+                    .iter()
+                    .map(|&i| self.network.roads[i].osm_way)
+                    .collect();
+                if list.len() >= 3 || distinct_ways.len() >= 3 {
+                    return true;
+                }
+            }
+        } else {
+            let meta = &self.network.road_meta[curr_idx];
+            let lo = prev_along.min(curr_along);
+            let hi = prev_along.max(curr_along);
+            for &j_along in &meta.intersection_alongs_m {
+                if j_along > lo + 0.5 && j_along <= hi + 0.5 {
+                    let _ = curr_fwd;
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    fn sign_matches_direction(&self, sp: &SignProjection, road_idx: usize, travel_forward: bool) -> bool {
+        if sp.road_idx != road_idx {
+            return false;
+        }
+        if travel_forward && !sp.forward_match {
+            return false;
+        }
+        if !travel_forward && !sp.backward_match {
+            return false;
+        }
+        let sf = &self.network.signs[sp.sign_idx];
+        if !sf.applies_to_vehicle(self.vehicle) {
+            return false;
+        }
+        if let Some(b) = sf.properties.bearing {
+            let tol = sf.properties.bearing_tol.unwrap_or(45) as f64;
+            let road_bearing = segment_start_bearing(&self.network.roads[road_idx].coordinates, travel_forward);
+            let ref_heading = if (b as f64 - road_bearing).abs() <= 360.0 {
+                // Kiểm tra theo hướng di chuyển của đoạn đường thay vì nhiễu GPS tạm thời
+                if angle_diff_deg(self.last_heading_deg, road_bearing) <= 45.0 {
+                    road_bearing
+                } else {
+                    self.last_heading_deg
+                }
+            } else {
+                self.last_heading_deg
+            };
+            if angle_diff_deg(b as f64, ref_heading) > tol {
+                return false;
+            }
+        }
+        true
+    }
+
+    fn detect_crossed_signs(
+        &mut self,
+        curr_idx: usize,
+        prev_idx: Option<usize>,
+        prev_along: f64,
+        curr_along: f64,
+        curr_fwd: bool,
+    ) -> Vec<(SignFeature, f64)> {
+        let mut out = Vec::new();
+        for &sp_idx in &self.network.road_signs[curr_idx] {
+            let sp = &self.network.sign_projections[sp_idx];
+            if !self.sign_matches_direction(sp, curr_idx, curr_fwd) {
+                continue;
+            }
+            let sf = &self.network.signs[sp.sign_idx];
+            if self.passed_signs.contains(&sf.id) {
+                continue;
+            }
+            let passed = if Some(curr_idx) == prev_idx {
+                if curr_fwd {
+                    sp.along_m >= prev_along - 2.0 && sp.along_m <= curr_along + 2.0
+                } else {
+                    sp.along_m <= prev_along + 2.0 && sp.along_m >= curr_along - 2.0
+                }
+            } else if curr_fwd {
+                sp.along_m <= curr_along + 2.0
+            } else {
+                sp.along_m >= curr_along - 2.0
+            };
+
+            if passed {
+                self.passed_signs.insert(sf.id.clone());
+                out.push((sf.clone(), 0.0));
+            }
+        }
+        out
+    }
+
+    fn apply_crossed_sign(&mut self, sf: &SignFeature) {
+        match sf.properties.kind {
+            SignKind::UrbanStart => {
+                self.in_urban = true;
+            }
+            SignKind::UrbanEnd => {
+                self.in_urban = false;
+                if let Some(ps) = &self.posted_speed {
+                    if ps.source_id.contains("P.127a") {
+                        self.posted_speed = None;
+                    }
+                }
+            }
+            SignKind::SpeedLimit => {
+                if let Some(v) = sf.properties.value {
+                    self.posted_speed = Some(ActiveSignOverride {
+                        limit_kmh: v.round() as u16,
+                        ends_at: sf.properties.ends_at.unwrap_or(EndsAt::NextIntersection),
+                        source_id: sf
+                            .properties
+                            .qcvn_code
+                            .clone()
+                            .unwrap_or_else(|| sf.id.clone()),
+                    });
+                }
+            }
+            SignKind::SpeedLimitEnd => {
+                self.posted_speed = None;
+            }
+            SignKind::NoOvertaking => {
+                self.no_overtaking = Some(ActiveNoOvertaking {
+                    ends_at: sf.properties.ends_at.unwrap_or(EndsAt::NextIntersection),
+                });
+            }
+            SignKind::NoOvertakingEnd => {
+                self.no_overtaking = None;
+            }
+            SignKind::RestrictionEndAll => {
+                self.posted_speed = None;
+                self.no_overtaking = None;
+            }
+            _ => {}
+        }
+    }
+
+    fn collect_upcoming(&self, start_road: usize, along_m: f64, travel_forward: bool) -> Vec<UpcomingSign> {
+        let corridor = self.network.connected_downstream(
+            start_road,
+            along_m,
+            travel_forward,
+            self.config.lookahead_m,
+        );
+        let mut upcoming = Vec::new();
+        let mut seen = HashSet::new();
+
+        for (r_idx, fwd, entry_along_m, base_offset_m) in corridor {
+            for &sp_idx in &self.network.road_signs[r_idx] {
+                let sp = &self.network.sign_projections[sp_idx];
+                if !self.sign_matches_direction(sp, r_idx, fwd) {
+                    continue;
+                }
+                let sf = &self.network.signs[sp.sign_idx];
+                if self.passed_signs.contains(&sf.id) || !seen.insert(sf.id.clone()) {
+                    continue;
+                }
+                let delta_m = if fwd {
+                    sp.along_m - entry_along_m
+                } else {
+                    entry_along_m - sp.along_m
+                };
+                if delta_m <= 1.0 {
+                    continue;
+                }
+                let dist_m = base_offset_m + delta_m;
+                if dist_m <= self.config.lookahead_m {
+                    upcoming.push(UpcomingSign {
+                        id: sf.id.clone(),
+                        kind: sf.properties.kind,
+                        qcvn_code: sf.properties.qcvn_code.clone(),
+                        distance_m: dist_m.round() as u16,
+                        value: sf.properties.value,
+                    });
+                }
+            }
+        }
+        upcoming.sort_by_key(|u| (u.distance_m, u.id.clone()));
+        upcoming
+    }
+
+    fn build_state(&self, road_idx: Option<usize>, gps_degraded: bool) -> RoadState {
+        let Some(r_idx) = road_idx else {
+            return RoadState {
+                matched_way: None,
+                travel_forward: self.travel_forward,
+                speed_limit_kmh: None,
+                min_speed_kmh: None,
+                in_urban: self.in_urban,
+                no_overtaking: self.no_overtaking.is_some(),
+                gps_degraded,
+            };
+        };
+
+        let road = &self.network.roads[r_idx];
+        let road_type = RoadType::from_osm(&road.highway, road.oneway, road.lanes, road.is_dual_carriageway);
+        let default_limit = self.rules.default_speed(self.vehicle, self.in_urban, road_type);
+
+        let speed_limit_kmh = self
+            .posted_speed
+            .as_ref()
+            .map(|p| p.limit_kmh)
+            .or_else(|| road.explicit_maxspeed(self.travel_forward))
+            .or_else(|| default_limit.map(|d| d.max_kmh));
+
+        let no_overtaking = self.no_overtaking.is_some()
+            || matches!(road.overtaking.as_deref(), Some("no"));
+
+        RoadState {
+            matched_way: Some(road.osm_way),
+            travel_forward: self.travel_forward,
+            speed_limit_kmh,
+            min_speed_kmh: default_limit.and_then(|d| d.min_kmh),
+            in_urban: self.in_urban,
+            no_overtaking,
+            gps_degraded,
+        }
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct GeoJsonCollection<T> {
+    features: Vec<T>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawPointGeom {
+    coordinates: [f64; 2],
+}
+
+#[derive(Debug, Deserialize)]
+struct RawSignFeature {
+    geometry: RawPointGeom,
+    properties: SignProperties,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawLineGeom {
+    coordinates: Vec<[f64; 2]>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawRoadProps {
+    osm_way: i64,
+    highway: String,
+    #[serde(default)]
+    oneway: bool,
+    #[serde(default)]
+    lanes: Option<u8>,
+    #[serde(default)]
+    is_dual_carriageway: bool,
+    #[serde(default)]
+    maxspeed: Option<u16>,
+    #[serde(default)]
+    maxspeed_forward: Option<u16>,
+    #[serde(default)]
+    maxspeed_backward: Option<u16>,
+    #[serde(default)]
+    overtaking: Option<String>,
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default, rename = "ref")]
+    ref_code: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawRoadFeature {
+    geometry: RawLineGeom,
+    properties: RawRoadProps,
+}
+
+fn read_json_or_gz(path: &Path) -> Result<String, String> {
+    let bytes = std::fs::read(path).map_err(|e| format!("Lỗi đọc {}: {e}", path.display()))?;
+    if path.extension().and_then(|s| s.to_str()) == Some("gz") {
+        let mut decoder = GzDecoder::new(bytes.as_slice());
+        let mut s = String::new();
+        decoder
+            .read_to_string(&mut s)
+            .map_err(|e| format!("Lỗi giải nén {}: {e}", path.display()))?;
+        Ok(s)
+    } else {
+        String::from_utf8(bytes).map_err(|e| format!("Lỗi UTF-8 {}: {e}", path.display()))
+    }
+}
+
+pub fn load_signs_geojson(path: &Path) -> Result<Vec<SignFeature>, String> {
+    let content = read_json_or_gz(path)?;
+    let fc: GeoJsonCollection<RawSignFeature> =
+        serde_json::from_str(&content).map_err(|e| format!("Lỗi parse signs {}: {e}", path.display()))?;
+    Ok(fc
+        .features
+        .into_iter()
+        .map(|raw| SignFeature {
+            id: raw.properties.id.clone(),
+            lon: raw.geometry.coordinates[0],
+            lat: raw.geometry.coordinates[1],
+            properties: raw.properties,
+        })
+        .collect())
+}
+
+pub fn load_roads_geojson(path: &Path) -> Result<Vec<RoadSegment>, String> {
+    let content = read_json_or_gz(path)?;
+    let fc: GeoJsonCollection<RawRoadFeature> =
+        serde_json::from_str(&content).map_err(|e| format!("Lỗi parse roads {}: {e}", path.display()))?;
+    Ok(fc
+        .features
+        .into_iter()
+        .map(|raw| RoadSegment {
+            osm_way: raw.properties.osm_way,
+            highway: raw.properties.highway,
+            oneway: raw.properties.oneway,
+            lanes: raw.properties.lanes,
+            is_dual_carriageway: raw.properties.is_dual_carriageway,
+            maxspeed: raw.properties.maxspeed,
+            maxspeed_forward: raw.properties.maxspeed_forward,
+            maxspeed_backward: raw.properties.maxspeed_backward,
+            overtaking: raw.properties.overtaking,
+            name: raw.properties.name,
+            ref_code: raw.properties.ref_code,
+            coordinates: raw
+                .geometry
+                .coordinates
+                .into_iter()
+                .map(|c| (c[0], c[1]))
+                .collect(),
+        })
+        .collect())
+}

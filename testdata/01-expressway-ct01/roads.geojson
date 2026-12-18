@@ -1,0 +1,53 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.7,
+            10.8
+          ],
+          [
+            106.7,
+            10.82
+          ]
+        ]
+      },
+      "properties": {
+        "osm_way": 101,
+        "highway": "motorway",
+        "oneway": true,
+        "lanes": 2,
+        "is_dual_carriageway": true,
+        "ref": "CT.01"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.6998,
+            10.82
+          ],
+          [
+            106.6998,
+            10.8
+          ]
+        ]
+      },
+      "properties": {
+        "osm_way": 102,
+        "highway": "motorway",
+        "oneway": true,
+        "lanes": 2,
+        "is_dual_carriageway": true,
+        "ref": "CT.01"
+      }
+    }
+  ]
+}

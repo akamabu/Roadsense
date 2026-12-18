@@ -1,0 +1,76 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.7,
+            10.85
+          ],
+          [
+            106.715,
+            10.85
+          ]
+        ]
+      },
+      "properties": {
+        "osm_way": 401,
+        "highway": "trunk",
+        "oneway": true,
+        "lanes": 2,
+        "is_dual_carriageway": true,
+        "maxspeed": 80
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.7,
+            10.84984
+          ],
+          [
+            106.715,
+            10.84984
+          ]
+        ]
+      },
+      "properties": {
+        "osm_way": 402,
+        "highway": "secondary",
+        "oneway": false,
+        "lanes": 2,
+        "maxspeed": 40
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.715,
+            10.85016
+          ],
+          [
+            106.7,
+            10.85016
+          ]
+        ]
+      },
+      "properties": {
+        "osm_way": 403,
+        "highway": "trunk",
+        "oneway": true,
+        "lanes": 2,
+        "is_dual_carriageway": true,
+        "maxspeed": 80
+      }
+    }
+  ]
+}
