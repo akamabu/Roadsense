@@ -1,10 +1,10 @@
-.PHONY: test-spec test-data test-core test-ffi test-replay test-watch test-android test-moderation test-all
+.PHONY: test-spec test-data test-core test-ffi test-replay test-watch build-android-native test-android test-moderation test-ml test-all
 
 test-spec:
 	python3 spec/validate_specs.py
 
 test-data:
-	python3 -m pytest -v data-pipeline/osm-completeness/tests data-pipeline/province-pack/tests
+	python3 -m pytest -v data-pipeline/osm-completeness/tests data-pipeline/province-pack/tests data-pipeline/external-sources/tests
 
 test-core:
 	cargo test --workspace
@@ -35,11 +35,17 @@ test-replay:
 test-watch:
 	node --test apps/watch-huawei-lite/tests/*.test.mjs apps/watch-huawei-smart/tests/*.test.mjs
 
+build-android-native:
+	./apps/android/scripts/build-rust-jni.sh
+
 test-android:
 	cargo build -p roadsense-ffi
-	gradle -p apps/android --no-daemon :wear-bridge:test :app:testDebugUnitTest :app:assembleDebug
+	gradle -p apps/android --no-daemon :wear-bridge:test :app:testFossDebugUnitTest :app:testHuaweiDebugUnitTest :app:assembleFossDebug :app:assembleHuaweiDebug
 
 test-moderation:
 	python3 -m pytest -v tools/moderation-web/tests
 
-test-all: test-spec test-data test-core test-ffi test-replay test-watch test-android test-moderation
+test-ml:
+	python3 -m pytest -v ml/sign-detector/tests
+
+test-all: test-spec test-data test-core test-ffi test-replay test-watch test-android test-moderation test-ml

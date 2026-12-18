@@ -40,17 +40,17 @@ Bản nháp v0.1, dựa trên báo cáo nghiên cứu ngày 18/12/2026. Các con
 ## Quyết định thiết kế (ADR rút gọn)
 
 1. **Lõi Rust + binding (UniFFI)** để dùng chung cho Android và iOS. Tham khảo Ferrostar (BSD-3-Clause), không sao chép mã.
-2. **Bản đồ nền:** MapLibre + dữ liệu OSM. Phải rà soát yêu cầu thể hiện chủ quyền (Hoàng Sa, Trường Sa) trước khi phát hành.
-3. **Dữ liệu biển ưu tiên OSM.** Biển nào thiếu thì bổ sung vào OSM (kèm ảnh đối chứng), không giữ cơ sở dữ liệu riêng tách khỏi OSM nếu tránh được.
+2. **Bản đồ nền:** MapLibre + dữ liệu OSM ([`spec/map-style-vn.json`](../spec/map-style-vn.json) đã gắn `© OpenStreetMap contributors` và nhãn `Quần đảo Hoàng Sa`, `Quần đảo Trường Sa`, `Biển Đông`; vẫn cần rà soát pháp lý trước khi phát hành chính thức).
+3. **Dữ liệu biển ưu tiên OSM.** Biển nào thiếu thì bổ sung vào OSM (kèm ảnh đối chứng qua `tools/moderation-web` từ nguồn cộng đồng, [`data-pipeline/external-sources`](../data-pipeline/external-sources/README.md) hoặc [`ml/sign-detector`](../ml/sign-detector/README.md)), không giữ cơ sở dữ liệu riêng tách khỏi OSM nếu tránh được.
 4. **Bảng tốc độ mặc định mã hóa từ Thông tư 38/2024**, không dùng bảng của OSM Wiki.
 5. **Lọc theo hướng và loại xe.** Báo nhầm camera chiều ngược lại hoặc ở đường gom là lỗi gây khó chịu nhất, nên mỗi biển có `bearing`, `way.direction`, `applies_to.vehicles`.
 6. **Hết hiệu lực biển:** mỗi biển có `ends_at` (tới nút giao tiếp giáp, tới biển hết lệnh, hoặc không hết).
-7. **Thứ tự nền tảng:** Android và Huawei Watch trước (đăng ký Huawei miễn phí), iPhone và Apple Watch sau (Apple Developer $99/năm).
+7. **Thứ tự nền tảng:** Android (`foss` + `huawei`) và Huawei Watch trước (đăng ký Huawei miễn phí), iPhone và Apple Watch sau (Apple Developer $99/năm).
 
 ## Đăng ký Wear Engine (Huawei)
 
 1. Tạo HUAWEI ID và xác minh danh tính (cá nhân được).
 2. Xin quyền `DEVICE_MANAGER` và `NOTIFY` (thời gian duyệt theo tài liệu: 1-2 tuần).
-3. Đăng ký chữ ký SHA-256 của mọi nguồn cài đặt (GitHub Release, AppGallery...) trên AppGallery Connect.
+3. Tích hợp `com.huawei.hms:wearengine:5.0.3.304` đã hoàn tất trong flavor `huawei` (`HuaweiHmsWearEngineTransport`); trước phát hành vẫn cần đăng ký chữ ký SHA-256 của keystore release trên AppGallery Connect.
 4. Chạy kiểm tra trước phát hành (pre-release check).
 5. Ghi nhận số liệu đo trên đồng hồ vật lý (HAP, RAM, độ trễ, pin, hành vi tắt màn hình) vào [`docs/HUAWEI-LITE-BENCHMARK.md`](HUAWEI-LITE-BENCHMARK.md) (Issue #9).

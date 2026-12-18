@@ -13,6 +13,8 @@ Thư viện đang sử dụng trong pipeline, lõi Rust, FFI, Android & kiểm t
 - Rust crates (`serde`, `serde_json`, `serde_yaml`, `flate2`, `thiserror`, `clap`, `jni`): MIT OR Apache-2.0
 - Android Jetpack (`androidx.core`, `androidx.appcompat`, `com.google.android.material`): Apache-2.0
 - Kiểm thử Android (`junit:junit`: EPL-1.0; `org.json:json` test-only: JSON License)
+- Android flavor `huawei` liên kết `com.huawei.hms:wearengine:5.0.3.304` (giấy phép Huawei Wear Engine SDK; tách biệt trong `apps/android/app/src/huawei/`, trong khi flavor `foss` vẫn thuần mã nguồn mở)
+- Nguồn dữ liệu & CV bổ sung: `spec/map-style-vn.json` (`© OpenStreetMap contributors`, `ODbL 1.0`), `mapillary_ingest.py` (`CC BY-SA 4.0`, luồng đóng góp hợp pháp vào OSM), `overture_compare.py` (`ODbL 1.0`), và `ml/sign-detector/dataset_guard.py` (chặn `CC-BY-NC*`, `GPL`, `AGPL`)
 
 Nguồn dữ liệu huấn luyện dự kiến sử dụng khi triển khai module CV (chưa đưa vào repo):
 - Hugging Face dataset star092304/Traffic-sign-detection-VietNam (CC-BY-4.0)

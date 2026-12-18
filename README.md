@@ -21,24 +21,26 @@
 
 ```
 roadsense/
-├─ spec/                      JSON Schema, bảng tốc độ Thông tư 38/2024, mã biển QCVN 41 & script validate
+├─ spec/                      JSON Schema, Thông tư 38/2024, mã QCVN 41, 34 tỉnh (`provinces-vn-34.yaml`), style MapLibre (`map-style-vn.json`) & `validate_specs.py`
 ├─ core/
 │  ├─ roadsense-core/         Lõi Rust: map matching, quy tắc tốc độ, look-ahead & alert engine
 │  └─ roadsense-ffi/          C ABI (`roadsense_ffi.h`) & Android JNI bridge + C11 smoke test
-├─ data-pipeline/             Đo độ phủ OSM Việt Nam (`osm-completeness`) & đóng gói dữ liệu theo tỉnh (`province-pack`)
+├─ data-pipeline/             `osm-completeness`, đóng gói 34 tỉnh (`province-pack` + `build_catalog.py`), & nguồn ngoài Mapillary/Overture (`external-sources`)
+├─ ml/
+│  └─ sign-detector/          Chuẩn nhãn QCVN 41 CV, `dataset_guard.py` (chặn CC-BY-NC/GPL) & chuyển báo cáo kiểm duyệt bắt buộc làm mờ biển số/mặt
 ├─ apps/
-│  ├─ android/                App Android (Kotlin HUD, foreground GPS, TTS tiếng Việt, SHA-256 pack verifier, live JNI tests)
+│  ├─ android/                App Android (`foss` + `huawei` Wear Engine 5.0.3.304, NDK `build-rust-jni.sh`, catalog 34 tỉnh, demo assets, TTS & JNI tests)
 │  ├─ android-wear-bridge/    Adapter Kotlin Huawei Wear Engine (P2P + fallback NOTIFY <= 400 ký tự, JUnit tests)
 │  ├─ watch-huawei-lite/      Prototype mặt đồng hồ Huawei Lite Wearable (FA model HML/CSS/JS)
 │  ├─ watch-huawei-smart/     Prototype Huawei Smart Wearable (HarmonyOS Stage Model ArkTS)
-│  ├─ ios/                    Swift Package `RoadSenseKit`, app SwiftUI & Live Activity WidgetExtension
+│  ├─ ios/                    Swift Package `RoadSenseKit` (live FFI trên macOS CI), app SwiftUI & Live Activity WidgetExtension
 │  └─ watch-apple/            Ứng dụng đồng hành watchOS 10+ & HapticThrottle (>= 100 ms)
 ├─ tools/
 │  ├─ gpx-replay/             CLI phát lại GPX & kiểm định golden tests
 │  └─ moderation-web/         Web báo cáo & kiểm duyệt cộng đồng -> xuất GeoJSON / OSM Notes
 ├─ testdata/                  5 kịch bản GPX golden test (cao tốc, quốc lộ, đô thị, camera, mất GPS hầm)
 ├─ docs/                      Kiến trúc, nguồn dữ liệu, đối chiếu OSM Wiki/TT38, pháp lý & bảng đo đạc đồng hồ
-├─ .github/workflows/         CI đa nền tảng (`ci.yml`) & đo độ phủ OSM hàng tuần (`osm-completeness.yml`)
+├─ .github/workflows/         CI 5-job đa nền tảng (`ci.yml`), đóng gói tỉnh (`build-province-packs.yml`) & `osm-completeness.yml`
 ├─ issues/ & scripts/         Mô tả issue & script tạo issue ban đầu
 └─ Makefile                   Tập hợp lệnh kiểm thử toàn bộ (`make test-all`)
 ```
