@@ -1,4 +1,4 @@
-.PHONY: test-spec test-data test-core test-ffi test-replay test-watch build-android-native test-android test-moderation test-ml test-all
+.PHONY: test-spec test-data test-core test-ffi test-replay test-simulator test-watch build-android-native test-android test-moderation test-ml test-all
 
 test-spec:
 	python3 spec/validate_specs.py
@@ -32,6 +32,10 @@ test-replay:
 			--golden "$$d/expected.json"; \
 	done
 
+test-simulator:
+	cargo build -p roadsense-ffi
+	python3 -m unittest discover -s tools/cockpit-simulator/tests -v
+
 test-watch:
 	node --test apps/watch-huawei-lite/tests/*.test.mjs apps/watch-huawei-smart/tests/*.test.mjs
 
@@ -48,4 +52,4 @@ test-moderation:
 test-ml:
 	python3 -m pytest -v ml/sign-detector/tests
 
-test-all: test-spec test-data test-core test-ffi test-replay test-watch test-android test-moderation test-ml
+test-all: test-spec test-data test-core test-ffi test-replay test-simulator test-watch test-android test-moderation test-ml

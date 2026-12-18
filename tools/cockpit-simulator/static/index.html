@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RoadSense Cockpit Simulator — Live Rust FFI</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, sans-serif;
+      background: #0b0f17; color: #e2e8f0; font-size: 13px;
+    }
+    .wrap { max-width: 1360px; margin: 0 auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .bar {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+      background: #131a26; border: 1px solid #263244; border-radius: 12px; padding: 10px 14px;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, select, input[type="range"] { font: inherit; }
+    button {
+      background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 8px;
+      padding: 6px 11px; cursor: pointer; font-weight: 600;
+    }
+    button:hover { background: #273549; }
+    button.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    button.warn { background: #7f1d1d; border-color: #ef4444; color: #fee2e2; }
+    select {
+      background: #0f172a; color: #f1f5f9; border: 1px solid #334155; border-radius: 8px; padding: 6px 8px;
+    }
+    .grid-3 { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 12px; }
+    @media (max-width: 980px) { .grid-3 { grid-template-columns: 1fr; } }
+    .card {
+      background: #131a26; border: 1px solid #263244; border-radius: 14px; padding: 14px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #94a3b8; display: flex; justify-content: space-between; }
+    .android-hud {
+      background: #0e1116; border: 2px solid #263244; border-radius: 18px; padding: 14px;
+      transition: background .2s ease; display: flex; flex-direction: column; gap: 10px;
+    }
+    .android-hud.lvl-2 { background: #2b1c00; border-color: #f59e0b; }
+    .android-hud.lvl-3 { background: #5c0000; border-color: #ef4444; }
+    .android-hud.mirror { transform: scaleX(-1); background: #000000 !important; }
+    .speed-big { font-size: 54px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+    .huawei-bezel {
+      width: 244px; height: 244px; margin: 4px auto; border-radius: 50%;
+      border: 8px solid #1f2937; outline: 2px solid #475569; background: #000;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 16px; text-align: center; gap: 6px; position: relative; transition: background .2s;
+    }
+    .huawei-bezel.lvl-2 { background: #2a1800; }
+    .huawei-bezel.lvl-3 { background: #8e0000; }
+    .apple-card {
+      width: 220px; min-height: 220px; margin: 4px auto; border-radius: 42px;
+      border: 6px solid #27272a; background: #09090b; padding: 16px;
+      display: flex; flex-direction: column; justify-content: space-between; transition: background .2s;
+    }
+    .apple-card.lvl-3 { background: #450a0a; border-color: #dc2626; }
+    .pill {
+      display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: #1e293b; color: #cbd5e1;
+    }
+    .pill.ok { background: #064e3b; color: #6ee7b7; }
+    .pill.amber { background: #78350f; color: #fde68a; }
+    .pill.red { background: #7f1d1d; color: #fecaca; }
+    .bottom-grid { display: grid; grid-template-columns: 1fr 1.1fr; gap: 12px; }
+    @media (max-width: 980px) { .bottom-grid { grid-template-columns: 1fr; } }
+    canvas { width: 100%; height: 270px; background: #090d14; border-radius: 10px; border: 1px solid #1e293b; }
+    pre {
+      margin: 0; background: #090d14; border: 1px solid #1e293b; border-radius: 8px;
+      padding: 10px; font-size: 12px; overflow-x: auto; white-space: pre-wrap; word-break: break-word;
+    }
+    .pulse-bar { display: flex; gap: 4px; align-items: end; height: 22px; }
+    .pulse-bar span { width: 8px; border-radius: 3px; background: #38bdf8; transition: height .15s; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <div class="row">
+      <strong style="font-size:15px;">RoadSense Cockpit Simulator</strong>
+      <span id="ffiBadge" class="pill ok">Live Rust FFI</span>
+      <select id="scenarioSelect"></select>
+      <button id="playBtn" class="active">Chạy</button>
+      <button id="stepBtn">+1 bước</button>
+      <button id="resetBtn">Đặt lại</button>
+      <span id="stepCounter" class="pill">0 / 0</span>
+    </div>
+    <div class="row">
+      <label>Xe:
+        <select id="vehicleSelect">
+          <option value="car_light">Ô tô con / tải ≤3,5t</option>
+          <option value="heavy">Xe >28 chỗ / >3,5t</option>
+          <option value="bus_tractor_special">Buýt / Sơ-mi</option>
+          <option value="trailer_tank_mixer">Kéo rơ-moóc / Xi-téc</option>
+          <option value="moped">Xe gắn máy</option>
+        </select>
+      </label>
+      <label>Làn:
+        <select id="laneSelect">
+          <option value="">Tất cả</option>
+          <option value="1">Làn 1 (Trái)</option>
+          <option value="2">Làn 2 (Phải)</option>
+        </select>
+      </label>
+      <label>Ga What-if:
+        <input id="speedOverride" type="range" min="0" max="140" value="0" />
+        <span id="speedOverrideLbl" class="pill">Theo GPX</span>
+      </label>
+    </div>
+  </div>
+
+  <div class="bar">
+    <div class="row">
+      <button id="btnWet">Đường trơn/mưa</button>
+      <button id="btnTunnel">Tiêm nhiễu hầm (HDOP)</button>
+      <button id="btnP2pDrop">Đứt BLE P2P Huawei</button>
+      <button id="btnFamily">Gia đình đang ngủ (Tắt TTS)</button>
+      <button id="btnMirror">HUD Kính lái (Mirror)</button>
+      <button id="btnAudio">Âm báo Haptic</button>
+    </div>
+    <button id="btnQuickPin" class="active">Ghim biển 1 chạm</button>
+  </div>
+
+  <div class="grid-3">
+    <div class="card">
+      <div class="title"><span>1. Android HUD</span><span id="latencyBadge">0 µs</span></div>
+      <div id="androidHud" class="android-hud">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+          <div>
+            <div id="hudSpeed" class="speed-big">--</div>
+            <div id="hudSafeDist" style="color:#94a3b8;">km/h • Điều 11: --</div>
+          </div>
+          <div id="coastArcWrap" style="width:76px; height:76px;"></div>
+          <div id="hudSignWrap" style="width:76px; height:76px;"></div>
+        </div>
+        <div id="hudBadges" style="color:#cbd5e1;">Đang khởi tạo...</div>
+        <div id="hudAvgZone" style="display:none; background:#102a38; border:1px solid #0ea5e9; border-radius:8px; padding:8px; color:#bae6fd;"></div>
+        <div id="hudUpcoming" style="background:#17202e; border-radius:8px; padding:9px; color:#fde047; font-weight:600;">
+          Chưa có biển phía trước
+        </div>
+        <div id="hudCoastHint" style="color:#86efac; font-size:12px;">Haptic: none • TTS: --</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="title"><span>2. Huawei Watch (P2P / Notify)</span><span id="huaweiChan" class="pill">--</span></div>
+      <div id="huaweiBezel" class="huawei-bezel">
+        <div id="hwStateTag" style="font-size:12px; color:#94a3b8;">Chờ kết nối</div>
+        <div style="display:flex; align-items:baseline; gap:10px;">
+          <span id="hwSpd" style="font-size:44px; font-weight:800;">--</span>
+          <span id="hwLim" class="pill red" style="font-size:18px;">--</span>
+        </div>
+        <div id="hwNext" style="font-size:14px; color:#fde047; font-weight:700;">--</div>
+        <div id="hwBadge" style="font-size:12px; color:#cbd5e1;"></div>
+      </div>
+      <div id="hwFallbackBox" style="font-size:12px; color:#cbd5e1;"></div>
+    </div>
+
+    <div class="card">
+      <div class="title"><span>3. Apple Watch Smart Stack</span><span id="appleHapticTag" class="pill">none</span></div>
+      <div id="appleCard" class="apple-card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="color:#38bdf8; font-weight:700;">RoadSense</span>
+          <span id="awLvl" class="pill">lvl 0</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:baseline;">
+          <div>
+            <div id="awSpd" style="font-size:40px; font-weight:800;">--</div>
+            <div style="color:#a1a1aa; font-size:12px;">km/h</div>
+          </div>
+          <div style="text-align:right;">
+            <div id="awLim" style="font-size:24px; font-weight:800; color:#f87171;">--</div>
+            <div style="color:#a1a1aa; font-size:12px;">GIỚI HẠN</div>
+          </div>
+        </div>
+        <div id="awNext" style="font-size:13px; color:#facc15; font-weight:600;">Sẵn sàng dẫn đường</div>
+        <div class="pulse-bar" id="pulseBar">
+          <span style="height:4px;"></span><span style="height:4px;"></span>
+          <span style="height:4px;"></span><span style="height:4px;"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-grid">
+    <div class="card">
+      <div class="title"><span>Mini-map tuyến đường &amp; Góc quét biển</span><span id="coordsLbl">--</span></div>
+      <canvas id="mapCanvas" width="560" height="270"></canvas>
+      <div id="eventFeed" style="font-size:12px; color:#cbd5e1; min-height:48px;"></div>
+    </div>
+    <div class="card">
+      <div class="title"><span>Live Wire Inspector (&lt; 256 B) &amp; Quick Pin</span><span id="bytesBadge" class="pill ok">0 B</span></div>
+      <pre id="wireJson">{}</pre>
+      <div class="title" style="margin-top:4px;"><span>Bản nháp Ghim 1 chạm (gửi moderation-web)</span></div>
+      <pre id="pinJson">Chưa ghim điểm nào.</pre>
+    </div>
+  </div>
+</div>
+
+<script>
+let scenarios = [];
+let currentScenario = null;
+let sessionId = null;
+let stepIdx = 0;
+let playing = false;
+let timer = null;
+let triggeredSignIds = new Set();
+let audioCtx = null;
+let stateFlags = { wet: false, tunnel: false, dropP2p: false, familyQuiet: false, mirror: false, sound: false };
+
+const $ = (id) => document.getElementById(id);
+
+function renderSignSvg(kind, val) {
+  if (!kind || kind === "none") {
+    return `<svg viewBox="0 0 80 80" width="100%" height="100%"><circle cx="40" cy="40" r="34" fill="#1e293b" stroke="#64748b" stroke-width="4"/><text x="40" y="48" text-anchor="middle" fill="#94a3b8" font-size="22" font-weight="800">--</text></svg>`;
+  }
+  if (kind === "urban_start" || kind === "urban_end") {
+    const slash = kind === "urban_end" ? `<line x1="12" y1="62" x2="68" y2="18" stroke="#ef4444" stroke-width="6"/>` : "";
+    return `<svg viewBox="0 0 80 80" width="100%" height="100%"><rect x="8" y="16" width="64" height="48" rx="8" fill="#1565c0" stroke="#fff" stroke-width="3"/><rect x="18" y="38" width="12" height="18" fill="#fff"/><rect x="34" y="26" width="12" height="30" fill="#fff"/><rect x="50" y="33" width="12" height="23" fill="#fff"/>${slash}</svg>`;
+  }
+  if (kind === "speed_camera" || kind === "average_speed_camera") {
+    const tag = kind === "average_speed_camera" ? "ĐO TB" : "CAM";
+    return `<svg viewBox="0 0 80 80" width="100%" height="100%"><circle cx="40" cy="40" r="34" fill="#1e293b" stroke="#fbbf24" stroke-width="5"/><text x="40" y="47" text-anchor="middle" fill="#fde047" font-size="18" font-weight="800">${tag}</text></svg>`;
+  }
+  const lbl = val != null ? String(Math.round(val)) : (kind === "toll" ? "PHÍ" : kind === "rest_area" ? "TRẠM" : "!");
+  return `<svg viewBox="0 0 80 80" width="100%" height="100%"><circle cx="40" cy="40" r="33" fill="#fff" stroke="#e53935" stroke-width="9"/><text x="40" y="48" text-anchor="middle" fill="#111" font-size="${lbl.length >= 3 ? 21 : 26}" font-weight="900">${lbl}</text></svg>`;
+}
+
+function renderCoastSvg(pct, urgency, tgt) {
+  const color = urgency === "brake_now" ? "#ef4444" : urgency === "advisory" ? "#f59e0b" : "#22c55e";
+  const r = 28, c = 2 * Math.PI * r;
+  const arcLen = c * 0.72;
+  const fillLen = arcLen * (Math.max(0, Math.min(100, pct)) / 100);
+  return `<svg viewBox="0 0 80 80" width="100%" height="100%">
+    <circle cx="40" cy="40" r="${r}" fill="none" stroke="#1e293b" stroke-width="8" stroke-dasharray="${arcLen} ${c}" stroke-linecap="round" transform="rotate(140 40 40)"/>
+    <circle cx="40" cy="40" r="${r}" fill="none" stroke="${color}" stroke-width="8" stroke-dasharray="${fillLen} ${c}" stroke-linecap="round" transform="rotate(140 40 40)"/>
+    <text x="40" y="46" text-anchor="middle" fill="${color}" font-size="16" font-weight="800">${tgt || "OK"}</text>
+  </svg>`;
+}
+
+function playHapticBeep(pattern) {
+  if (!stateFlags.sound || pattern === "none") return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const map = {
+      soft_single: [[520, 0.06, 0]],
+      speed_step_down: [[620, 0.09, 0], [440, 0.08, 0.14]],
+      camera_triple: [[880, 0.06, 0], [880, 0.06, 0.12], [880, 0.06, 0.24]],
+      overspeed_double: [[340, 0.14, 0], [340, 0.14, 0.22]]
+    };
+    const notes = map[pattern] || [];
+    for (const [freq, dur, delay] of notes) {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.value = freq;
+      gain.gain.value = 0.08;
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      const t = audioCtx.currentTime + delay;
+      osc.start(t);
+      osc.stop(t + dur);
+    }
+  } catch {}
+}
+
+function drawMinimap(fix, upcoming) {
+  if (!currentScenario) return;
+  const cvs = $("mapCanvas");
+  const ctx = cvs.getContext("2d");
+  ctx.clearRect(0, 0, cvs.width, cvs.height);
+
+  const lons = [], lats = [];
+  for (const f of currentScenario.roads.features) {
+    for (const [x, y] of f.geometry.coordinates) { lons.push(x); lats.push(y); }
+  }
+  const minX = Math.min(...lons), maxX = Math.max(...lons);
+  const minY = Math.min(...lats), maxY = Math.max(...lats);
+  const pad = 26;
+  const spanX = Math.max(0.002, maxX - minX);
+  const spanY = Math.max(0.002, maxY - minY);
+  const scale = Math.min((cvs.width - pad * 2) / spanX, (cvs.height - pad * 2) / spanY);
+  const px = (lon) => pad + ((lon - minX) * scale) + ((cvs.width - pad * 2) - spanX * scale) / 2;
+  const py = (lat) => cvs.height - (pad + ((lat - minY) * scale) + ((cvs.height - pad * 2) - spanY * scale) / 2);
+
+  // Vẽ đoạn đường
+  for (const f of currentScenario.roads.features) {
+    ctx.beginPath();
+    ctx.strokeStyle = f.properties.highway === "motorway" ? "#38bdf8" : "#64748b";
+    ctx.lineWidth = f.properties.highway === "motorway" ? 4 : 2.5;
+    f.geometry.coordinates.forEach(([x, y], i) => {
+      if (i === 0) ctx.moveTo(px(x), py(y)); else ctx.lineTo(px(x), py(y));
+    });
+    ctx.stroke();
+  }
+
+  const upcomingIds = new Set((upcoming || []).map((u) => u.id));
+  const forbiddenIds = new Set(currentScenario.defaults.forbidden_sign_ids || []);
+
+  for (const s of currentScenario.signs.features) {
+    const [sx, sy] = s.geometry.coordinates;
+    const x = px(sx), y = py(sy);
+    const id = s.properties.id;
+    ctx.beginPath();
+    ctx.arc(x, y, 6, 0, Math.PI * 2);
+    if (forbiddenIds.has(id)) {
+      ctx.fillStyle = "#475569";
+      ctx.fill();
+      ctx.strokeStyle = "#ef4444";
+      ctx.lineWidth = 2;
+      ctx.moveTo(x - 6, y - 6); ctx.lineTo(x + 6, y + 6);
+      ctx.stroke();
+    } else if (upcomingIds.has(id)) {
+      ctx.fillStyle = "#facc15"; ctx.fill();
+    } else if (triggeredSignIds.has(id)) {
+      ctx.fillStyle = "#22c55e"; ctx.fill();
+    } else {
+      ctx.fillStyle = "#cbd5e1"; ctx.fill();
+    }
+  }
+
+  if (fix) {
+    const cx = px(fix.lon), cy = py(fix.lat);
+    const rad = (fix.heading_deg * Math.PI) / 180;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rad);
+    ctx.fillStyle = fix.accuracy_m > 35 ? "#f59e0b" : "#38bdf8";
+    ctx.beginPath();
+    ctx.moveTo(0, -10); ctx.lineTo(7, 8); ctx.lineTo(-7, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+async function initSession() {
+  stopAuto();
+  stepIdx = 0;
+  triggeredSignIds.clear();
+  const scId = $("scenarioSelect").value;
+  currentScenario = scenarios.find((s) => s.id === scId);
+  const veh = currentScenario.defaults.vehicle || "car_light";
+  const ln = currentScenario.defaults.lane ? String(currentScenario.defaults.lane) : "";
+  stateFlags.wet = Boolean(currentScenario.defaults.wet_road);
+  $("vehicleSelect").value = veh;
+  $("laneSelect").value = ln;
+  $("btnWet").classList.toggle("active", stateFlags.wet);
+  $("speedOverride").value = 0;
+  $("speedOverrideLbl").textContent = "Theo GPX";
+
+  const resp = await fetch("/api/session", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ scenario_id: scId })
+  });
+  const data = await resp.json();
+  sessionId = data.session_id;
+  $("ffiBadge").textContent = `Live Rust FFI v${data.ffi_version}`;
+  $("stepCounter").textContent = `0 / ${currentScenario.track.length}`;
+  drawMinimap(currentScenario.track[0], []);
+}
+
+async function runStep() {
+  if (!sessionId || !currentScenario) return;
+  const spdVal = Number($("speedOverride").value);
+  const lnVal = $("laneSelect").value;
+  const payloadBody = {
+    session_id: sessionId,
+    index: stepIdx,
+    vehicle: $("vehicleSelect").value,
+    lane: lnVal ? Number(lnVal) : null,
+    wet_road: stateFlags.wet,
+    force_tunnel_hdop: stateFlags.tunnel,
+    p2p_connected: !stateFlags.dropP2p,
+    quiet_watch_only: stateFlags.familyQuiet
+  };
+  if (spdVal > 0) payloadBody.speed_override_kmh = spdVal;
+
+  const resp = await fetch("/api/step", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payloadBody)
+  });
+  const data = await resp.json();
+  const env = data.envelope;
+  const st = env.state;
+  const al = env.alert;
+  const wp = al.watch_payload;
+
+  stepIdx = (stepIdx + 1) % currentScenario.track.length;
+  $("stepCounter").textContent = `${stepIdx || currentScenario.track.length} / ${currentScenario.track.length}`;
+  $("latencyBadge").textContent = `${data.latency_us} µs`;
+
+  // Android HUD
+  const hud = $("androidHud");
+  hud.className = "android-hud" + (wp.lvl === 3 ? " lvl-3" : wp.lvl === 2 ? " lvl-2" : "") + (stateFlags.mirror ? " mirror" : "");
+  $("hudSpeed").textContent = wp.spd;
+  $("hudSafeDist").textContent = st.safe_distance_m ? `km/h • Điều 11: ≥ ${st.safe_distance_m} m${st.wet_road ? " (Mưa)" : ""}` : "km/h • Điều 11: --";
+
+  const badges = [st.in_urban ? "Khu ĐT" : "Ngoài ĐT"];
+  if (st.no_overtaking) badges.push("Cấm vượt");
+  if (st.wet_road) badges.push("Đường trơn");
+  if (st.current_lane) badges.push(`Làn ${st.current_lane}`);
+  if (st.gps_degraded) badges.push("GPS yếu (suy diễn)");
+  $("hudBadges").textContent = badges.join(" • ");
+
+  if (st.average_speed_zone) {
+    const z = st.average_speed_zone;
+    $("hudAvgZone").style.display = "block";
+    $("hudAvgZone").textContent = `Đo TB (${z.section_id}): TB ${z.current_avg_kmh}/${z.limit_kmh} km/h • Còn ${z.remaining_m} m • Khuyến nghị ≤ ${z.recommended_kmh} km/h`;
+  } else {
+    $("hudAvgZone").style.display = "none";
+  }
+
+  const firstUp = env.upcoming[0];
+  $("hudSignWrap").innerHTML = firstUp ? renderSignSvg(firstUp.kind, firstUp.value) : renderSignSvg(st.speed_limit_kmh ? "speed_limit" : "none", st.speed_limit_kmh);
+  $("hudUpcoming").textContent = firstUp ? `Phía trước ${firstUp.distance_m} m: ${firstUp.kind}${firstUp.value ? " (" + Math.round(firstUp.value) + ")" : ""}` : `Giới hạn hiện tại: ${st.speed_limit_kmh || "--"} km/h`;
+
+  const cd = al.coast_down;
+  $("coastArcWrap").innerHTML = cd ? renderCoastSvg(cd.progress_pct, cd.urgency, cd.target_kmh) : renderCoastSvg(0, "watch", st.speed_limit_kmh || "OK");
+  const ttsLine = data.tts_output_vi || (stateFlags.familyQuiet ? "(Tắt tiếng — Gia đình ngủ)" : "--");
+  $("hudCoastHint").textContent = `Haptic: ${al.haptic_pattern} • TTS: ${ttsLine}`;
+
+  // Huawei Watch
+  const hw = $("huaweiBezel");
+  hw.className = "huawei-bezel" + (wp.lvl === 3 ? " lvl-3" : wp.lvl === 2 ? " lvl-2" : "");
+  $("huaweiChan").textContent = data.huawei_delivery.channel;
+  $("hwStateTag").textContent = st.gps_degraded ? "GPS yếu" : (data.huawei_delivery.channel === "P2P" ? "BLE P2P OK" : "Kênh dự phòng");
+  $("hwSpd").textContent = wp.spd;
+  $("hwLim").textContent = wp.lim ?? "--";
+  $("hwNext").textContent = wp.nxt ? `${wp.nxt.k.toUpperCase()} · ${wp.nxt.d} m` : "An toàn";
+  $("hwBadge").textContent = [wp.urb ? "ĐT" : "", wp.ovt ? "Cấm vượt" : ""].filter(Boolean).join(" · ");
+  $("hwFallbackBox").textContent = data.huawei_delivery.fallback_text ? `NOTIFY (${data.huawei_delivery.fallback_text.length} ký tự): ${data.huawei_delivery.fallback_text}` : "";
+
+  // Apple Watch
+  $("appleCard").className = "apple-card" + (wp.lvl === 3 ? " lvl-3" : "");
+  $("appleHapticTag").textContent = data.apple_haptic;
+  $("awLvl").textContent = `lvl ${wp.lvl}`;
+  $("awSpd").textContent = wp.spd;
+  $("awLim").textContent = wp.lim ?? "--";
+  $("awNext").textContent = wp.nxt ? `${wp.nxt.k} • ${wp.nxt.d} m` : "Đang theo dõi";
+  const heights = { none: [4,4,4,4], soft_single: [14,5,5,5], speed_step_down: [18,12,6,4], camera_triple: [18,6,18,6], overspeed_double: [22,6,22,22] }[data.apple_haptic] || [4,4,4,4];
+  [...$("pulseBar").children].forEach((el, i) => el.style.height = `${heights[i]}px`);
+
+  playHapticBeep(al.haptic_pattern);
+
+  for (const ev of al.events) {
+    if (ev.sign_id) triggeredSignIds.add(ev.sign_id);
+  }
+  $("eventFeed").innerHTML = al.events.length
+    ? al.events.map((e) => `• [${e.event_type}] ${e.message_vi}`).join("<br/>")
+    : `• Điểm GPS (${data.fix.lat.toFixed(5)}, ${data.fix.lon.toFixed(5)}) — không có sự kiện mới`;
+
+  $("bytesBadge").textContent = `${env.watch_payload_bytes} B / 256 B`;
+  $("bytesBadge").className = "pill " + (env.watch_payload_bytes < 256 ? "ok" : "red");
+  $("wireJson").textContent = env.watch_payload_minified;
+  $("coordsLbl").textContent = `${data.fix.lat.toFixed(4)}, ${data.fix.lon.toFixed(4)} • ${Math.round(data.fix.heading_deg)}°`;
+
+  drawMinimap(data.fix, env.upcoming);
+}
+
+function stopAuto() {
+  playing = false;
+  clearInterval(timer);
+  $("playBtn").textContent = "Chạy";
+}
+
+function togglePlay() {
+  if (playing) { stopAuto(); return; }
+  playing = true;
+  $("playBtn").textContent = "Tạm dừng";
+  timer = setInterval(runStep, 450);
+}
+
+async function boot() {
+  const res = await fetch("/api/scenarios");
+  const data = await res.json();
+  scenarios = data.scenarios;
+  for (const s of scenarios) {
+    const opt = document.createElement("option");
+    opt.value = s.id; opt.textContent = s.id;
+    $("scenarioSelect").appendChild(opt);
+  }
+  $("scenarioSelect").addEventListener("change", initSession);
+  $("playBtn").addEventListener("click", togglePlay);
+  $("stepBtn").addEventListener("click", runStep);
+  $("resetBtn").addEventListener("click", initSession);
+  $("speedOverride").addEventListener("input", (e) => {
+    const v = Number(e.target.value);
+    $("speedOverrideLbl").textContent = v > 0 ? `${v} km/h` : "Theo GPX";
+  });
+
+  const bindToggle = (btnId, key) => {
+    $(btnId).addEventListener("click", () => {
+      stateFlags[key] = !stateFlags[key];
+      $(btnId).classList.toggle(key === "tunnel" || key === "dropP2p" ? "warn" : "active", stateFlags[key]);
+    });
+  };
+  bindToggle("btnWet", "wet");
+  bindToggle("btnTunnel", "tunnel");
+  bindToggle("btnP2pDrop", "dropP2p");
+  bindToggle("btnFamily", "familyQuiet");
+  bindToggle("btnMirror", "mirror");
+  bindToggle("btnAudio", "sound");
+
+  $("btnQuickPin").addEventListener("click", async () => {
+    if (!sessionId) return;
+    const r = await fetch("/api/quick-pin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_id: sessionId, kind: "speed_camera" })
+    });
+    const pin = await r.json();
+    $("pinJson").textContent = JSON.stringify(pin.draft, null, 2);
+  });
+
+  await initSession();
+  await runStep();
+}
+
+boot();
+</script>
+</body>
+</html>

@@ -43,11 +43,12 @@ jobs:
       - name: Cache Cargo registry and target
         uses: Swatinem/rust-cache@v2
 
-      - name: Run core tests, C ABI checks, and GPX golden replay
+      - name: Run core tests, C ABI checks, GPX golden replay, and cockpit simulator
         run: |
           make test-core
           make test-ffi
           make test-replay
+          make test-simulator
 
   watch-huawei-tests:
     runs-on: ubuntu-latest
