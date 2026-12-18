@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "core/roadsense-core",
+    "core/roadsense-ffi",
     "tools/gpx-replay",
 ]
 

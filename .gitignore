@@ -9,3 +9,13 @@ __pycache__/
 .pytest_cache/
 .DS_Store
 target/
+**/.gradle/
+**/build/
+apps/android/local.properties
+*.apk
+*.aab
+*.so
+*.dylib
+*.a
+core/roadsense-ffi/tests/c_abi_smoke
+tools/moderation-web/*.db

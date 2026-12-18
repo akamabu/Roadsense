@@ -1,5 +1,7 @@
 use std::collections::HashMap;
 
+use serde::Serialize;
+
 use crate::model::{
     AlertEvent, AlertLevel, RoadState, SignKind, UpcomingSign, WatchNextAlert, WatchPayload,
 };
@@ -79,7 +81,7 @@ impl AlertConfig {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct AlertOutput {
     pub level: AlertLevel,
     pub events: Vec<AlertEvent>,

@@ -1,3 +1,4 @@
+use std::borrow::Borrow;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::Read;
 use std::path::Path;
@@ -212,6 +213,12 @@ impl RoadNetwork {
         Ok(Self::new(roads, signs))
     }
 
+    pub fn from_geojson_strs(roads_json: &str, signs_json: &str) -> Result<Self, String> {
+        let roads = load_roads_geojson_str(roads_json)?;
+        let signs = load_signs_geojson_str(signs_json)?;
+        Ok(Self::new(roads, signs))
+    }
+
     fn connected_downstream(
         &self,
         start_road: usize,
@@ -300,9 +307,13 @@ fn segment_end_bearing(coords: &[(f64, f64)], forward: bool) -> f64 {
     }
 }
 
-pub struct MapMatcher<'a> {
-    network: &'a RoadNetwork,
-    rules: &'a SpeedRules,
+pub struct MapMatcher<N, R>
+where
+    N: Borrow<RoadNetwork>,
+    R: Borrow<SpeedRules>,
+{
+    network: N,
+    rules: R,
     vehicle: VehicleClass,
     config: MapConfig,
 
@@ -319,10 +330,14 @@ pub struct MapMatcher<'a> {
     passed_signs: HashSet<String>,
 }
 
-impl<'a> MapMatcher<'a> {
+impl<N, R> MapMatcher<N, R>
+where
+    N: Borrow<RoadNetwork>,
+    R: Borrow<SpeedRules>,
+{
     pub fn new(
-        network: &'a RoadNetwork,
-        rules: &'a SpeedRules,
+        network: N,
+        rules: R,
         vehicle: VehicleClass,
         config: MapConfig,
         initial_urban: bool,
@@ -345,6 +360,10 @@ impl<'a> MapMatcher<'a> {
         }
     }
 
+    pub fn set_vehicle(&mut self, vehicle: VehicleClass) {
+        self.vehicle = vehicle;
+    }
+
     pub fn step(&mut self, fix: GpsFix) -> MatchStepOutput {
         let time_gap_ms = self
             .last_timestamp_ms
@@ -364,9 +383,9 @@ impl<'a> MapMatcher<'a> {
             let r_idx = prev_road_idx.unwrap();
             let dt_s = (time_gap_ms.max(0) as f64) / 1000.0;
             let spd_mps = (if fix.speed_kmh > 0.5 { fix.speed_kmh } else { self.last_speed_kmh }) / 3.6;
-            let meta = &self.network.road_meta[r_idx];
+            let total_length_m = self.network.borrow().road_meta[r_idx].total_length_m;
             if self.travel_forward {
-                self.last_along_m = (self.last_along_m + spd_mps * dt_s).min(meta.total_length_m);
+                self.last_along_m = (self.last_along_m + spd_mps * dt_s).min(total_length_m);
             } else {
                 self.last_along_m = (self.last_along_m - spd_mps * dt_s).max(0.0);
             }
@@ -440,18 +459,19 @@ impl<'a> MapMatcher<'a> {
     }
 
     fn snap_to_road(&self, fix: &GpsFix) -> Option<(usize, bool, f64, f64)> {
+        let network = self.network.borrow();
         let mut best_score = f64::INFINITY;
         let mut best: Option<(usize, bool, f64, f64)> = None;
 
         let prev_neighbors: HashSet<usize> = match self.matched_road_idx {
             Some(pr) => {
-                let meta = &self.network.road_meta[pr];
+                let meta = &network.road_meta[pr];
                 let mut s = HashSet::new();
                 s.insert(pr);
-                if let Some(list) = self.network.node_to_roads.get(&meta.start_key) {
+                if let Some(list) = network.node_to_roads.get(&meta.start_key) {
                     s.extend(list.iter().copied());
                 }
-                if let Some(list) = self.network.node_to_roads.get(&meta.end_key) {
+                if let Some(list) = network.node_to_roads.get(&meta.end_key) {
                     s.extend(list.iter().copied());
                 }
                 s
@@ -459,7 +479,7 @@ impl<'a> MapMatcher<'a> {
             None => HashSet::new(),
         };
 
-        for (r_idx, road) in self.network.roads.iter().enumerate() {
+        for (r_idx, road) in network.roads.iter().enumerate() {
             let Some(proj) = project_point_on_polyline(fix.lat, fix.lon, &road.coordinates) else {
                 continue;
             };
@@ -513,24 +533,25 @@ impl<'a> MapMatcher<'a> {
         curr_along: f64,
         curr_fwd: bool,
     ) -> bool {
+        let network = self.network.borrow();
         if prev_idx != curr_idx {
-            let meta_prev = &self.network.road_meta[prev_idx];
+            let meta_prev = &network.road_meta[prev_idx];
             let junction_key = if _prev_fwd {
                 meta_prev.end_key
             } else {
                 meta_prev.start_key
             };
-            if let Some(list) = self.network.node_to_roads.get(&junction_key) {
+            if let Some(list) = network.node_to_roads.get(&junction_key) {
                 let distinct_ways: HashSet<i64> = list
                     .iter()
-                    .map(|&i| self.network.roads[i].osm_way)
+                    .map(|&i| network.roads[i].osm_way)
                     .collect();
                 if list.len() >= 3 || distinct_ways.len() >= 3 {
                     return true;
                 }
             }
         } else {
-            let meta = &self.network.road_meta[curr_idx];
+            let meta = &network.road_meta[curr_idx];
             let lo = prev_along.min(curr_along);
             let hi = prev_along.max(curr_along);
             for &j_along in &meta.intersection_alongs_m {
@@ -543,7 +564,14 @@ impl<'a> MapMatcher<'a> {
         false
     }
 
-    fn sign_matches_direction(&self, sp: &SignProjection, road_idx: usize, travel_forward: bool) -> bool {
+    fn sign_matches_direction_with(
+        network: &RoadNetwork,
+        vehicle: VehicleClass,
+        last_heading_deg: f64,
+        sp: &SignProjection,
+        road_idx: usize,
+        travel_forward: bool,
+    ) -> bool {
         if sp.road_idx != road_idx {
             return false;
         }
@@ -553,22 +581,22 @@ impl<'a> MapMatcher<'a> {
         if !travel_forward && !sp.backward_match {
             return false;
         }
-        let sf = &self.network.signs[sp.sign_idx];
-        if !sf.applies_to_vehicle(self.vehicle) {
+        let sf = &network.signs[sp.sign_idx];
+        if !sf.applies_to_vehicle(vehicle) {
             return false;
         }
         if let Some(b) = sf.properties.bearing {
             let tol = sf.properties.bearing_tol.unwrap_or(45) as f64;
-            let road_bearing = segment_start_bearing(&self.network.roads[road_idx].coordinates, travel_forward);
+            let road_bearing = segment_start_bearing(&network.roads[road_idx].coordinates, travel_forward);
             let ref_heading = if (b as f64 - road_bearing).abs() <= 360.0 {
                 // Kiểm tra theo hướng di chuyển của đoạn đường thay vì nhiễu GPS tạm thời
-                if angle_diff_deg(self.last_heading_deg, road_bearing) <= 45.0 {
+                if angle_diff_deg(last_heading_deg, road_bearing) <= 45.0 {
                     road_bearing
                 } else {
-                    self.last_heading_deg
+                    last_heading_deg
                 }
             } else {
-                self.last_heading_deg
+                last_heading_deg
             };
             if angle_diff_deg(b as f64, ref_heading) > tol {
                 return false;
@@ -586,12 +614,20 @@ impl<'a> MapMatcher<'a> {
         curr_fwd: bool,
     ) -> Vec<(SignFeature, f64)> {
         let mut out = Vec::new();
-        for &sp_idx in &self.network.road_signs[curr_idx] {
-            let sp = &self.network.sign_projections[sp_idx];
-            if !self.sign_matches_direction(sp, curr_idx, curr_fwd) {
+        let network = self.network.borrow();
+        for &sp_idx in &network.road_signs[curr_idx] {
+            let sp = &network.sign_projections[sp_idx];
+            if !Self::sign_matches_direction_with(
+                network,
+                self.vehicle,
+                self.last_heading_deg,
+                sp,
+                curr_idx,
+                curr_fwd,
+            ) {
                 continue;
             }
-            let sf = &self.network.signs[sp.sign_idx];
+            let sf = &network.signs[sp.sign_idx];
             if self.passed_signs.contains(&sf.id) {
                 continue;
             }
@@ -661,7 +697,8 @@ impl<'a> MapMatcher<'a> {
     }
 
     fn collect_upcoming(&self, start_road: usize, along_m: f64, travel_forward: bool) -> Vec<UpcomingSign> {
-        let corridor = self.network.connected_downstream(
+        let network = self.network.borrow();
+        let corridor = network.connected_downstream(
             start_road,
             along_m,
             travel_forward,
@@ -671,12 +708,19 @@ impl<'a> MapMatcher<'a> {
         let mut seen = HashSet::new();
 
         for (r_idx, fwd, entry_along_m, base_offset_m) in corridor {
-            for &sp_idx in &self.network.road_signs[r_idx] {
-                let sp = &self.network.sign_projections[sp_idx];
-                if !self.sign_matches_direction(sp, r_idx, fwd) {
+            for &sp_idx in &network.road_signs[r_idx] {
+                let sp = &network.sign_projections[sp_idx];
+                if !Self::sign_matches_direction_with(
+                    network,
+                    self.vehicle,
+                    self.last_heading_deg,
+                    sp,
+                    r_idx,
+                    fwd,
+                ) {
                     continue;
                 }
-                let sf = &self.network.signs[sp.sign_idx];
+                let sf = &network.signs[sp.sign_idx];
                 if self.passed_signs.contains(&sf.id) || !seen.insert(sf.id.clone()) {
                     continue;
                 }
@@ -717,9 +761,11 @@ impl<'a> MapMatcher<'a> {
             };
         };
 
-        let road = &self.network.roads[r_idx];
+        let network = self.network.borrow();
+        let rules = self.rules.borrow();
+        let road = &network.roads[r_idx];
         let road_type = RoadType::from_osm(&road.highway, road.oneway, road.lanes, road.is_dual_carriageway);
-        let default_limit = self.rules.default_speed(self.vehicle, self.in_urban, road_type);
+        let default_limit = rules.default_speed(self.vehicle, self.in_urban, road_type);
 
         let speed_limit_kmh = self
             .posted_speed
@@ -808,10 +854,9 @@ fn read_json_or_gz(path: &Path) -> Result<String, String> {
     }
 }
 
-pub fn load_signs_geojson(path: &Path) -> Result<Vec<SignFeature>, String> {
-    let content = read_json_or_gz(path)?;
+pub fn load_signs_geojson_str(content: &str) -> Result<Vec<SignFeature>, String> {
     let fc: GeoJsonCollection<RawSignFeature> =
-        serde_json::from_str(&content).map_err(|e| format!("Lỗi parse signs {}: {e}", path.display()))?;
+        serde_json::from_str(content).map_err(|e| format!("Lỗi parse signs JSON: {e}"))?;
     Ok(fc
         .features
         .into_iter()
@@ -824,10 +869,14 @@ pub fn load_signs_geojson(path: &Path) -> Result<Vec<SignFeature>, String> {
         .collect())
 }
 
-pub fn load_roads_geojson(path: &Path) -> Result<Vec<RoadSegment>, String> {
+pub fn load_signs_geojson(path: &Path) -> Result<Vec<SignFeature>, String> {
     let content = read_json_or_gz(path)?;
+    load_signs_geojson_str(&content).map_err(|e| format!("{} ({e})", path.display()))
+}
+
+pub fn load_roads_geojson_str(content: &str) -> Result<Vec<RoadSegment>, String> {
     let fc: GeoJsonCollection<RawRoadFeature> =
-        serde_json::from_str(&content).map_err(|e| format!("Lỗi parse roads {}: {e}", path.display()))?;
+        serde_json::from_str(content).map_err(|e| format!("Lỗi parse roads JSON: {e}"))?;
     Ok(fc
         .features
         .into_iter()
@@ -851,4 +900,9 @@ pub fn load_roads_geojson(path: &Path) -> Result<Vec<RoadSegment>, String> {
                 .collect(),
         })
         .collect())
+}
+
+pub fn load_roads_geojson(path: &Path) -> Result<Vec<RoadSegment>, String> {
+    let content = read_json_or_gz(path)?;
+    load_roads_geojson_str(&content).map_err(|e| format!("{} ({e})", path.display()))
 }
