@@ -34,5 +34,8 @@ Xem checklist chi tiết ở [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#�
 
 ## Trạng thái kiểm thử
 
-- Logic và cấu trúc JSON `watch-payload` khớp schema đã được kiểm chứng qua `spec/validate_specs.py` và `apps/watch-huawei-lite/tests/payload.test.mjs`.
-- Biên dịch Android Gradle + gắn AAR `com.huawei.hms:wearengine` chưa được chạy trong repo này vì chưa có app Android vỏ và thư viện Huawei Maven offline (theo dõi tại Issue #9 và giai đoạn Android app).
+- Mã Kotlin được biên dịch và kiểm thử bằng Gradle + JUnit 4 (`gradle -p apps/android :wear-bridge:test`):
+  - [`WatchPayloadCodecTest.kt`](src/test/kotlin/dev/roadsense/wear/huawei/WatchPayloadCodecTest.kt): kiểm tra 11 mã `nxt.k`, ngân sách `< 256 B`, giới hạn cứng `< 1024 B`, từ chối trường sai schema và định dạng thông báo dự phòng tiếng Việt `<= 400` ký tự.
+  - [`HuaweiWearEngineAdapterTest.kt`](src/test/kotlin/dev/roadsense/wear/huawei/HuaweiWearEngineAdapterTest.kt): kiểm tra cache `ping`, tự chuyển sang `NOTIFY` khi app đồng hồ đóng (`lvl >= 2`), bỏ qua `lvl < 2`, cooldown 8 giây và vượt ngưỡng khi tăng từ `lvl=2` lên `lvl=3`.
+- Tích hợp end-to-end với lõi Rust qua JNI được kiểm thử tại `:app:testDebugUnitTest` ([`RoadSenseJniEndToEndTest.kt`](../android/app/src/test/kotlin/dev/roadsense/android/RoadSenseJniEndToEndTest.kt)).
+- Gắn AAR chính thức `com.huawei.hms:wearengine` và đo trên đồng hồ Huawei vật lý tiếp tục theo dõi tại Issue #9.

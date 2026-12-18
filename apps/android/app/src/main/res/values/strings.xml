@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RoadSense</string>
+    <string name="free_drive_start">Bắt đầu lái tự do</string>
+    <string name="free_drive_stop">Dừng lái tự do</string>
+    <string name="demo_replay_ct01">Chạy thử GPX CT.01</string>
+    <string name="osm_attribution">© OpenStreetMap contributors (ODbL 1.0)</string>
+    <string name="safety_disclaimer">Chỉ hỗ trợ lái xe. Luôn quan sát biển báo thực tế và tuân thủ hiệu lệnh CSGT.</string>
+    <string name="foreground_channel_name">RoadSense Lái tự do</string>
+    <string name="foreground_notif_title">RoadSense đang theo dõi lộ trình</string>
+    <string name="foreground_notif_body">Đang cảnh báo tốc độ và biển báo theo vị trí GPS.</string>
+</resources>

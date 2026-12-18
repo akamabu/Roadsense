@@ -1,0 +1,294 @@
+package dev.roadsense.android.core
+
+import dev.roadsense.wear.huawei.WatchNextAlert
+import dev.roadsense.wear.huawei.WatchPayload
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.Closeable
+
+data class RoadStateDto(
+    val matchedWay: Long?,
+    val travelForward: Boolean,
+    val speedLimitKmh: Int?,
+    val minSpeedKmh: Int?,
+    val inUrban: Boolean,
+    val noOvertaking: Boolean,
+    val gpsDegraded: Boolean
+)
+
+data class UpcomingSignDto(
+    val id: String,
+    val kind: String,
+    val qcvnCode: String?,
+    val distanceM: Int,
+    val value: Double?
+)
+
+data class AlertEventDto(
+    val timestampMs: Long,
+    val eventType: String,
+    val signId: String?,
+    val kind: String?,
+    val level: Int,
+    val distanceM: Int?,
+    val limitKmh: Int?,
+    val messageVi: String
+)
+
+data class StepResultDto(
+    val state: RoadStateDto,
+    val upcoming: List<UpcomingSignDto>,
+    val alertLevel: Int,
+    val events: List<AlertEventDto>,
+    val watchPayload: WatchPayload,
+    val watchPayloadMinified: String,
+    val watchPayloadBytes: Int
+)
+
+interface RoadSenseEngineClient : Closeable {
+    fun setVehicle(vehicleClass: String): Boolean
+    fun processFix(
+        timestampMs: Long,
+        lat: Double,
+        lon: Double,
+        speedKmh: Double,
+        headingDeg: Double,
+        accuracyM: Double
+    ): StepResultDto
+}
+
+object RoadSenseNativeBridge {
+    @Volatile
+    private var loaded = false
+
+    @Synchronized
+    fun ensureLoaded(explicitPath: String? = null) {
+        if (loaded) return
+        val path = explicitPath ?: System.getProperty("roadsense.ffi.lib")
+        if (!path.isNullOrBlank()) {
+            System.load(path)
+        } else {
+            System.loadLibrary("roadsense_ffi")
+        }
+        loaded = true
+    }
+
+    @JvmStatic
+    external fun nativeVersion(): String
+
+    @JvmStatic
+    external fun nativeCreateFromFiles(
+        roadsPath: String,
+        signsPath: String,
+        vehicleClass: String,
+        initialUrban: Boolean
+    ): Long
+
+    @JvmStatic
+    external fun nativeCreateFromJson(
+        roadsJson: String,
+        signsJson: String,
+        vehicleClass: String,
+        initialUrban: Boolean
+    ): Long
+
+    @JvmStatic
+    external fun nativeSetVehicle(handlePtr: Long, vehicleClass: String): Boolean
+
+    @JvmStatic
+    external fun nativeProcessFixJson(
+        handlePtr: Long,
+        timestampMs: Long,
+        lat: Double,
+        lon: Double,
+        speedKmh: Double,
+        headingDeg: Double,
+        accuracyM: Double
+    ): String
+
+    @JvmStatic
+    external fun nativeDefaultSpeedLimitKmh(
+        vehicleClass: String,
+        roadType: String,
+        inUrban: Boolean
+    ): Int
+
+    @JvmStatic
+    external fun nativeDestroy(handlePtr: Long)
+
+    fun openFromFiles(
+        roadsPath: String,
+        signsPath: String,
+        vehicleClass: String = "car_light",
+        initialUrban: Boolean = false
+    ): NativeRoadSenseEngine {
+        ensureLoaded()
+        val ptr = nativeCreateFromFiles(roadsPath, signsPath, vehicleClass, initialUrban)
+        check(ptr != 0L) { "Không khởi tạo được native RoadSenseEngine từ tệp" }
+        return NativeRoadSenseEngine(ptr)
+    }
+
+    fun openFromJson(
+        roadsJson: String,
+        signsJson: String,
+        vehicleClass: String = "car_light",
+        initialUrban: Boolean = false
+    ): NativeRoadSenseEngine {
+        ensureLoaded()
+        val ptr = nativeCreateFromJson(roadsJson, signsJson, vehicleClass, initialUrban)
+        check(ptr != 0L) { "Không khởi tạo được native RoadSenseEngine từ JSON" }
+        return NativeRoadSenseEngine(ptr)
+    }
+}
+
+class NativeRoadSenseEngine internal constructor(
+    @Volatile private var handlePtr: Long
+) : RoadSenseEngineClient {
+
+    @Synchronized
+    override fun setVehicle(vehicleClass: String): Boolean {
+        check(handlePtr != 0L) { "Engine đã được giải phóng" }
+        return RoadSenseNativeBridge.nativeSetVehicle(handlePtr, vehicleClass)
+    }
+
+    @Synchronized
+    override fun processFix(
+        timestampMs: Long,
+        lat: Double,
+        lon: Double,
+        speedKmh: Double,
+        headingDeg: Double,
+        accuracyM: Double
+    ): StepResultDto {
+        check(handlePtr != 0L) { "Engine đã được giải phóng" }
+        val json = RoadSenseNativeBridge.nativeProcessFixJson(
+            handlePtr,
+            timestampMs,
+            lat,
+            lon,
+            speedKmh,
+            headingDeg,
+            accuracyM
+        )
+        return parseStepResultJson(json)
+    }
+
+    @Synchronized
+    override fun close() {
+        val ptr = handlePtr
+        if (ptr != 0L) {
+            handlePtr = 0L
+            RoadSenseNativeBridge.nativeDestroy(ptr)
+        }
+    }
+
+    companion object {
+        private fun optNullableInt(obj: JSONObject, key: String): Int? =
+            if (!obj.has(key) || obj.isNull(key)) null else obj.getInt(key)
+
+        private fun optNullableLong(obj: JSONObject, key: String): Long? =
+            if (!obj.has(key) || obj.isNull(key)) null else obj.getLong(key)
+
+        private fun optNullableDouble(obj: JSONObject, key: String): Double? =
+            if (!obj.has(key) || obj.isNull(key)) null else obj.getDouble(key)
+
+        private fun optNullableBool(obj: JSONObject, key: String): Boolean? =
+            if (!obj.has(key) || obj.isNull(key)) null else obj.getBoolean(key)
+
+        private fun optNullableString(obj: JSONObject, key: String): String? =
+            if (!obj.has(key) || obj.isNull(key)) null else obj.getString(key)
+
+        private fun parseAlertLevel(raw: Any?): Int = when (raw) {
+            is Number -> raw.toInt()
+            is String -> when (raw.lowercase()) {
+                "normal" -> 0
+                "info" -> 1
+                "warning" -> 2
+                "overspeed" -> 3
+                else -> 0
+            }
+            else -> 0
+        }
+
+        fun parseStepResultJson(rawJson: String): StepResultDto {
+            val root = JSONObject(rawJson)
+            val sObj = root.getJSONObject("state")
+            val state = RoadStateDto(
+                matchedWay = optNullableLong(sObj, "matched_way"),
+                travelForward = sObj.optBoolean("travel_forward", true),
+                speedLimitKmh = optNullableInt(sObj, "speed_limit_kmh"),
+                minSpeedKmh = optNullableInt(sObj, "min_speed_kmh"),
+                inUrban = sObj.optBoolean("in_urban", false),
+                noOvertaking = sObj.optBoolean("no_overtaking", false),
+                gpsDegraded = sObj.optBoolean("gps_degraded", false)
+            )
+
+            val upArr = root.optJSONArray("upcoming") ?: JSONArray()
+            val upcoming = buildList(upArr.length()) {
+                for (i in 0 until upArr.length()) {
+                    val u = upArr.getJSONObject(i)
+                    add(
+                        UpcomingSignDto(
+                            id = u.getString("id"),
+                            kind = u.getString("kind"),
+                            qcvnCode = optNullableString(u, "qcvn_code"),
+                            distanceM = u.getInt("distance_m"),
+                            value = optNullableDouble(u, "value")
+                        )
+                    )
+                }
+            }
+
+            val aObj = root.getJSONObject("alert")
+            val alertLevel = parseAlertLevel(aObj.opt("level"))
+
+            val evArr = aObj.optJSONArray("events") ?: JSONArray()
+            val events = buildList(evArr.length()) {
+                for (i in 0 until evArr.length()) {
+                    val e = evArr.getJSONObject(i)
+                    add(
+                        AlertEventDto(
+                            timestampMs = e.getLong("timestamp_ms"),
+                            eventType = e.getString("event_type"),
+                            signId = optNullableString(e, "sign_id"),
+                            kind = optNullableString(e, "kind"),
+                            level = parseAlertLevel(e.opt("level")),
+                            distanceM = optNullableInt(e, "distance_m"),
+                            limitKmh = optNullableInt(e, "limit_kmh"),
+                            messageVi = e.getString("message_vi")
+                        )
+                    )
+                }
+            }
+
+            val wObj = aObj.getJSONObject("watch_payload")
+            val nxtObj = if (wObj.has("nxt") && !wObj.isNull("nxt")) wObj.getJSONObject("nxt") else null
+            val watchNext = nxtObj?.let {
+                WatchNextAlert(
+                    k = it.getString("k"),
+                    d = it.getInt("d"),
+                    lim = optNullableInt(it, "lim")
+                )
+            }
+            val watchPayload = WatchPayload(
+                v = wObj.getInt("v"),
+                spd = wObj.getInt("spd"),
+                lim = optNullableInt(wObj, "lim"),
+                urb = optNullableBool(wObj, "urb"),
+                ovt = optNullableBool(wObj, "ovt"),
+                nxt = watchNext,
+                lvl = wObj.getInt("lvl")
+            )
+
+            return StepResultDto(
+                state = state,
+                upcoming = upcoming,
+                alertLevel = alertLevel,
+                events = events,
+                watchPayload = watchPayload,
+                watchPayloadMinified = root.getString("watch_payload_minified"),
+                watchPayloadBytes = root.getInt("watch_payload_bytes")
+            )
+        }
+    }
+}

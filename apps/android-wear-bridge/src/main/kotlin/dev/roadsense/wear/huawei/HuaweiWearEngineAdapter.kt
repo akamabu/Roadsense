@@ -107,7 +107,15 @@ class HuaweiWearEngineAdapter(
             if (reachable) {
                 sendViaP2p(device.id, payload, bytes, withinTarget, nowMs, onResult)
             } else {
-                sendViaFallbackIfNeeded(device.id, payload, bytes.size, withinTarget, nowMs, onResult)
+                sendViaFallbackIfNeeded(
+                    deviceId = device.id,
+                    payload = payload,
+                    payloadBytes = bytes.size,
+                    withinTarget = withinTarget,
+                    nowMs = nowMs,
+                    fallbackReason = null,
+                    onResult = onResult
+                )
             }
         }
     }
