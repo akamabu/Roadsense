@@ -2,6 +2,7 @@
 *.osm.pbf.*
 .cache/
 data-pipeline/**/.cache/
+data-pipeline/province-pack/out/
 .venv/
 __pycache__/
 *.pyc
