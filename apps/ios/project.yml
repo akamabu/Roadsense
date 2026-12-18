@@ -1,0 +1,82 @@
+name: RoadSense
+options:
+  bundleIdPrefix: dev.roadsense
+  deploymentTarget:
+    iOS: "17.0"
+    watchOS: "10.0"
+  createIntermediateGroups: true
+
+packages:
+  RoadSenseKit:
+    path: RoadSenseKit
+
+targets:
+  RoadSenseApp:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.roadsense.ios
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.9"
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: RoadSense
+        NSLocationWhenInUseUsageDescription: "RoadSense dùng GPS để cảnh báo tốc độ và biển báo QCVN 41:2024 ngoại tuyến."
+        NSLocationAlwaysAndWhenInUseUsageDescription: "RoadSense cần quyền vị trí nền để tiếp tục cảnh báo khi tắt màn hình hoặc mở bản đồ khác."
+        UIBackgroundModes:
+          - location
+        NSSupportsLiveActivities: true
+    preBuildScripts:
+      - name: Build Rust FFI XCFramework (when missing)
+        script: |
+          if [ ! -d "${SRCROOT}/RoadSenseKit/RoadSenseFFI.xcframework" ] && [ -x "${SRCROOT}/scripts/build-xcframework.sh" ]; then
+            "${SRCROOT}/scripts/build-xcframework.sh"
+          fi
+    dependencies:
+      - package: RoadSenseKit
+      - target: RoadSenseWidgetExtension
+      - target: RoadSenseWatchApp
+
+  RoadSenseWidgetExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: WidgetExtension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.roadsense.ios.widget
+        SWIFT_VERSION: "5.9"
+    info:
+      path: WidgetExtension/Info.plist
+      properties:
+        CFBundleDisplayName: RoadSense Live Activity
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    dependencies:
+      - package: RoadSenseKit
+
+  RoadSenseWatchApp:
+    type: application
+    platform: watchOS
+    sources:
+      - path: ../watch-apple
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.roadsense.ios.watchkitapp
+        SWIFT_VERSION: "5.9"
+        WKCompanionAppBundleIdentifier: dev.roadsense.ios
+    info:
+      path: ../watch-apple/Info.plist
+      properties:
+        CFBundleDisplayName: RoadSense Watch
+        WKApplication: true
+        NSLocationWhenInUseUsageDescription: "RoadSense Watch dùng GPS độc lập khi bạn bật chế độ tự chạy trên đồng hồ."
+        UIBackgroundModes:
+          - location
+    dependencies:
+      - package: RoadSenseKit

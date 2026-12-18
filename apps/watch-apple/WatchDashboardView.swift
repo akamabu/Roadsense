@@ -14,59 +14,77 @@ struct WatchDashboardView: View {
     }
 
     var body: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 10) {
-                VStack {
-                    Text(receiver.latestPayload.map { "\($0.spd)" } ?? "--")
-                        .font(.system(size: 38, weight: .bold, design: .rounded))
+        TimelineView(.periodic(from: .now, by: 2)) { ctx in
+            let stale = receiver.isStale(now: ctx.date)
+            VStack(spacing: 5) {
+                if stale {
+                    Text("Mất kết nối > 10s")
+                        .font(.system(size: 10, weight: .bold))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.red.opacity(0.85))
                         .foregroundColor(.white)
-                    Text("km/h")
-                        .font(.caption2)
-                        .foregroundColor(.gray)
+                        .cornerRadius(6)
                 }
 
-                ZStack {
-                    Circle()
-                        .fill(Color.white)
-                        .overlay(Circle().stroke(Color.red, lineWidth: 5))
-                        .frame(width: 56, height: 56)
-                    Text(receiver.latestPayload?.lim.map(String.init) ?? "--")
-                        .font(.title3.bold())
-                        .foregroundColor(.black)
+                HStack(spacing: 10) {
+                    VStack {
+                        Text(receiver.latestPayload.map { "\($0.spd)" } ?? "--")
+                            .font(.system(size: 36, weight: .bold, design: .rounded))
+                            .foregroundColor(stale ? .gray : .white)
+                        Text("km/h")
+                            .font(.caption2)
+                            .foregroundColor(.gray)
+                    }
+
+                    ZStack {
+                        Circle()
+                            .fill(Color.white)
+                            .overlay(
+                                Circle().stroke(
+                                    (receiver.latestPayload?.lvl ?? 0) >= 3 ? Color.red : Color(red: 0.85, green: 0.12, blue: 0.15),
+                                    lineWidth: 5
+                                )
+                            )
+                            .frame(width: 56, height: 56)
+                        Text(receiver.latestPayload?.lim.map(String.init) ?? "--")
+                            .font(.title3.bold())
+                            .foregroundColor(.black)
+                    }
                 }
-            }
 
-            if let nxt = receiver.latestPayload?.nxt {
-                Text("\(nxt.k.labelVi) • \(nxt.d) m")
-                    .font(.caption)
-                    .foregroundColor(.yellow)
-                    .lineLimit(1)
-            }
-
-            if let p = receiver.latestPayload {
-                let badges = [
-                    p.urb == true ? "Khu ĐT" : nil,
-                    p.ovt == true ? "Cấm vượt" : nil
-                ].compactMap { $0 }.joined(separator: " · ")
-                if !badges.isEmpty {
-                    Text(badges)
-                        .font(.caption2)
-                        .foregroundColor(.mint)
+                if let nxt = receiver.latestPayload?.nxt {
+                    Text("\(nxt.k.labelVi) • \(nxt.d) m")
+                        .font(.caption)
+                        .foregroundColor(.yellow)
+                        .lineLimit(1)
                 }
+
+                if let p = receiver.latestPayload {
+                    let badges = [
+                        p.urb == true ? "Khu ĐT" : nil,
+                        p.ovt == true ? "Cấm vượt" : nil
+                    ].compactMap { $0 }.joined(separator: " · ")
+                    if !badges.isEmpty {
+                        Text(badges)
+                            .font(.caption2)
+                            .foregroundColor(.mint)
+                    }
+                }
+
+                Toggle("GPS nền", isOn: Binding(
+                    get: { receiver.standaloneLocationActive },
+                    set: { receiver.setStandaloneLocationMode($0) }
+                ))
+                .font(.caption2)
+
+                Text("© OpenStreetMap")
+                    .font(.system(size: 9))
+                    .foregroundColor(.gray)
             }
-
-            Toggle("GPS nền", isOn: Binding(
-                get: { receiver.standaloneLocationActive },
-                set: { receiver.setStandaloneLocationMode($0) }
-            ))
-            .font(.caption2)
-
-            Text("© OpenStreetMap")
-                .font(.system(size: 9))
-                .foregroundColor(.gray)
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(bgColor.ignoresSafeArea())
         }
-        .padding(.horizontal, 6)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(bgColor.ignoresSafeArea())
     }
 }

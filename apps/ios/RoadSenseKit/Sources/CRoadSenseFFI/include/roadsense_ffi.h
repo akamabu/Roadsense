@@ -109,9 +109,25 @@ int32_t roadsense_safe_distance_m(
 );
 
 /**
- * Giải phóng chuỗi JSON được cấp phát bởi `roadsense_engine_process_fix_json`.
+ * Giải phóng chuỗi JSON được cấp phát bởi `roadsense_engine_process_fix_json`
+ * hoặc các hàm trả chuỗi của engine.
  */
 void roadsense_string_free(char *ptr);
+
+/**
+ * Trả về JSON tổng kết điểm an toàn chuyến đi (TripScorecard).
+ * Người gọi PHẢI giải phóng bằng `roadsense_string_free`. Trả về NULL nếu handle NULL.
+ */
+char *roadsense_engine_trip_scorecard_json(RoadSenseHandle *handle);
+
+/**
+ * Xuất chuỗi GPX 1.1 ẩn danh tự cắt bỏ `trim_ends_m` mét ở hai đầu hành trình.
+ * Người gọi PHẢI giải phóng bằng `roadsense_string_free`. Trả về NULL nếu handle NULL.
+ */
+char *roadsense_engine_export_anonymized_gpx(
+    RoadSenseHandle *handle,
+    double trim_ends_m
+);
 
 /**
  * Giải phóng RoadSenseHandle được tạo bởi `roadsense_engine_new_*`.

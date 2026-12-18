@@ -14,13 +14,28 @@ final class LocationDriver: NSObject, ObservableObject, CLLocationManagerDelegat
     @Published var statusText: String = "Sẵn sàng • Lõi Rust offline"
     @Published var isDriving: Bool = false
     @Published var selectedVehicle: String = "car_light"
+    @Published var wetRoad: Bool = false
+    @Published var currentLane: Int? = nil
+    @Published var safeDistanceM: Int? = nil
+    @Published var onElevatedWay: Bool = false
+    @Published var roadLayer: Int = 0
+    @Published var coastDown: NativeCoastDownAdvisory? = nil
+    @Published var averageSpeedZone: NativeAverageSpeedZone? = nil
+    @Published var nextAlert: WatchNextAlert? = nil
+    @Published var mirrorHud: Bool = false
+    @Published var quietWatchOnly: Bool = false
+    @Published var lastScorecard: NativeTripScorecard? = nil
+    @Published var anonymizedGpx: String? = nil
+    @Published var quickPinCount: Int = 0
 
     private let locationManager = CLLocationManager()
     private let synthesizer = AVSpeechSynthesizer()
     private let watchBridge = WatchConnectivityBridge()
+    private let quickPinRepo = QuickPinRepository(fileURL: QuickPinRepository.defaultFileURL())
     private var engine: RoadSenseEngineBridge?
     private var backgroundSession: CLBackgroundActivitySession?
     private var liveActivity: Activity<RoadSenseActivityAttributes>?
+    private var lastLocation: CLLocation?
 
     override init() {
         super.init()
@@ -29,16 +44,20 @@ final class LocationDriver: NSObject, ObservableObject, CLLocationManagerDelegat
         locationManager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
         locationManager.allowsBackgroundLocationUpdates = true
         watchBridge.activate()
+        quickPinCount = (try? quickPinRepo.loadAll().count) ?? 0
     }
 
     func loadCorridor(roadsJson: String, signsJson: String) {
         do {
-            engine = try RoadSenseEngineBridge(
+            let newEngine = try RoadSenseEngineBridge(
                 roadsJson: roadsJson,
                 signsJson: signsJson,
                 vehicleClass: selectedVehicle,
                 initialUrban: inUrban
             )
+            try? newEngine.setWetRoad(wetRoad)
+            try? newEngine.setLane(currentLane)
+            engine = newEngine
             statusText = "Đã nạp dữ liệu đường bộ (\(RoadSenseEngineBridge.libraryVersion))"
         } catch {
             statusText = error.localizedDescription
@@ -50,11 +69,23 @@ final class LocationDriver: NSObject, ObservableObject, CLLocationManagerDelegat
         try? engine?.setVehicle(vehicleClass)
     }
 
+    func setWetRoad(_ wet: Bool) {
+        wetRoad = wet
+        try? engine?.setWetRoad(wet)
+    }
+
+    func setLane(_ lane: Int?) {
+        currentLane = lane
+        try? engine?.setLane(lane)
+    }
+
     func startFreeDrive() {
         locationManager.requestAlwaysAuthorization()
         backgroundSession = CLBackgroundActivitySession()
         locationManager.startUpdatingLocation()
         isDriving = true
+        lastScorecard = nil
+        anonymizedGpx = nil
         statusText = "Đang lái tự do (CLBackgroundActivitySession)"
         startLiveActivityIfSupported()
     }
@@ -64,11 +95,35 @@ final class LocationDriver: NSObject, ObservableObject, CLLocationManagerDelegat
         backgroundSession?.invalidate()
         backgroundSession = nil
         isDriving = false
+        finishAndBuildScorecard()
         statusText = "Đã dừng"
         Task {
             await liveActivity?.end(nil, dismissalPolicy: .immediate)
             liveActivity = nil
         }
+    }
+
+    func finishAndBuildScorecard() {
+        guard let engine else { return }
+        lastScorecard = try? engine.tripScorecard()
+        anonymizedGpx = try? engine.exportAnonymizedGpx(trimEndsM: 300.0)
+    }
+
+    func recordQuickPin(kind: String, note: String = "") {
+        let loc = lastLocation
+        let draft = QuickPinDraft(
+            timestampMs: Int64(Date().timeIntervalSince1970 * 1000.0),
+            lat: loc?.coordinate.latitude ?? 21.0285,
+            lon: loc?.coordinate.longitude ?? 105.8542,
+            bearingDeg: Int((loc?.course ?? 0.0).rounded()),
+            speedKmh: speedKmh,
+            kind: kind,
+            suggestedValue: kind == "speed_limit" ? speedLimitKmh : nil,
+            note: note
+        )
+        try? quickPinRepo.append(draft)
+        quickPinCount = (try? quickPinRepo.loadAll().count) ?? quickPinCount + 1
+        statusText = "Đã lưu Quick Pin (\(kind)) chờ làm mờ & kiểm duyệt"
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
@@ -79,6 +134,7 @@ final class LocationDriver: NSObject, ObservableObject, CLLocationManagerDelegat
     }
 
     private func processLocation(_ loc: CLLocation) {
+        lastLocation = loc
         guard let engine else { return }
         let tsMs = Int64(loc.timestamp.timeIntervalSince1970 * 1000.0)
         let spdKmh = max(0.0, loc.speed) * 3.6
@@ -100,12 +156,21 @@ final class LocationDriver: NSObject, ObservableObject, CLLocationManagerDelegat
         speedLimitKmh = result.envelope.state.speedLimitKmh
         inUrban = result.envelope.state.inUrban
         noOvertaking = result.envelope.state.noOvertaking
+        safeDistanceM = result.envelope.state.safeDistanceM
+        onElevatedWay = result.envelope.state.onElevatedWay ?? false
+        roadLayer = result.envelope.state.roadLayer ?? 0
+        averageSpeedZone = result.envelope.state.averageSpeedZone
+        coastDown = result.envelope.alert?.coastDown
+        nextAlert = result.watchPayload.nxt
         alertLevel = result.watchPayload.lvl
 
         watchBridge.push(payload: result.watchPayload)
         updateLiveActivity(payload: result.watchPayload)
 
-        if alertLevel >= 3, let limit = speedLimitKmh {
+        guard !quietWatchOnly else { return }
+        if let spoken = result.envelope.alert?.spokenSummaryVi, !spoken.isEmpty, alertLevel >= 2 {
+            speakVietnamese(spoken)
+        } else if alertLevel >= 3, let limit = speedLimitKmh {
             speakVietnamese("Vượt tốc độ giới hạn \(limit) ki lô mét trên giờ")
         }
     }

@@ -138,4 +138,132 @@ final class WatchPayloadTests: XCTestCase {
             .softSingle
         )
     }
+
+    func testElevatedAntiJumpPerLaneSpeedAndTripScorecard() throws {
+        let roadsJson = """
+        {
+          "type": "FeatureCollection",
+          "features": [
+            {
+              "type": "Feature",
+              "geometry": {"type": "LineString", "coordinates": [[105.7850, 21.0000], [105.7850, 21.0160]]},
+              "properties": {
+                "osm_way": 801,
+                "highway": "trunk",
+                "oneway": true,
+                "lanes": 3,
+                "is_dual_carriageway": true,
+                "layer": 1,
+                "bridge": true,
+                "maxspeed": 80,
+                "maxspeed_lanes": [80, 80, 60],
+                "name": "Vành đai 3 trên cao"
+              }
+            },
+            {
+              "type": "Feature",
+              "geometry": {"type": "LineString", "coordinates": [[105.78495, 21.0000], [105.78495, 21.0160]]},
+              "properties": {
+                "osm_way": 802,
+                "highway": "primary",
+                "oneway": true,
+                "lanes": 3,
+                "is_dual_carriageway": true,
+                "layer": 0,
+                "bridge": false,
+                "maxspeed": 50,
+                "name": "Khuất Duy Tiến"
+              }
+            }
+          ]
+        }
+        """
+        let signsJson = """
+        {"type": "FeatureCollection", "features": []}
+        """
+        let bridge = try RoadSenseEngineBridge(
+            roadsJson: roadsJson,
+            signsJson: signsJson,
+            vehicleClass: "car_light",
+            initialUrban: false
+        )
+
+        try bridge.setLane(1)
+        let first = try bridge.processFix(
+            timestampMs: 1_797_580_800_000,
+            lat: 21.00050,
+            lon: 105.78500,
+            speedKmh: 76.0,
+            headingDeg: 0.0,
+            accuracyM: 4.0
+        )
+        XCTAssertEqual(first.envelope.state.matchedWay, 801)
+        XCTAssertEqual(first.envelope.state.roadLayer, 1)
+        XCTAssertEqual(first.envelope.state.onElevatedWay, true)
+        XCTAssertEqual(first.envelope.state.speedLimitKmh, 80)
+
+        // Đổi sang làn 3 trên cầu vượt (maxspeed_lanes[2] = 60 km/h) với độ lệch GPS nhẹ sang Tây
+        try bridge.setLane(3)
+        var lastResult = first
+        for step in 1...12 {
+            let lat = 21.00050 + Double(step) * (0.01000 / 12.0)
+            lastResult = try bridge.processFix(
+                timestampMs: 1_797_580_800_000 + Int64(step * 4_000),
+                lat: lat,
+                lon: 105.78496,
+                speedKmh: 76.0,
+                headingDeg: 0.0,
+                accuracyM: 4.0
+            )
+            XCTAssertEqual(lastResult.envelope.state.matchedWay, 801)
+            XCTAssertEqual(lastResult.envelope.state.speedLimitKmh, 60)
+        }
+        XCTAssertEqual(lastResult.watchPayload.lvl, 3)
+        XCTAssertEqual(lastResult.envelope.alert?.level, "Overspeed")
+
+        let scorecard = try bridge.tripScorecard()
+        XCTAssertGreaterThan(scorecard.totalDistanceM, 800)
+        XCTAssertGreaterThanOrEqual(scorecard.overspeedEvents, 1)
+        XCTAssertFalse(scorecard.summaryVi.isEmpty)
+
+        let gpx = try bridge.exportAnonymizedGpx(trimEndsM: 300.0)
+        XCTAssertTrue(gpx.contains("<gpx version=\"1.1\""))
+        XCTAssertFalse(gpx.contains("21.00050"))
+        XCTAssertFalse(gpx.contains("21.01050"))
+    }
+
+    func testQuickPinDraftPersistenceAndPrivacyGuard() throws {
+        let tmpDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("rs-quickpin-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+
+        let repo = QuickPinRepository(fileURL: tmpDir.appendingPathComponent("quick_pins.json"))
+        let draft = QuickPinDraft(
+            id: "ios-pin-1",
+            timestampMs: 1_797_580_800_000,
+            lat: 21.005,
+            lon: 105.785,
+            bearingDeg: 365,
+            speedKmh: 62,
+            kind: "speed_camera",
+            suggestedValue: 60,
+            note: "Nút giao Khuất Duy Tiến"
+        )
+        XCTAssertEqual(draft.bearingDeg, 5)
+
+        try repo.append(draft)
+        let loaded = try repo.loadAll()
+        XCTAssertEqual(loaded, [draft])
+
+        XCTAssertThrowsError(
+            try QuickPinRepository.buildModerationPayload(pin: draft, facesAndPlatesBlurred: false)
+        ) { err in
+            XCTAssertEqual(err as? QuickPinError, .privacyBlurRequired)
+        }
+
+        let payload = try QuickPinRepository.buildModerationPayload(pin: draft, facesAndPlatesBlurred: true)
+        XCTAssertEqual(payload["kind"] as? String, "speed_camera")
+        XCTAssertEqual(payload["source"] as? String, "user_report")
+        XCTAssertEqual(payload["value"] as? Int, 60)
+    }
 }

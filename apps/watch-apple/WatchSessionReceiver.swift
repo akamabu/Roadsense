@@ -7,6 +7,8 @@ import RoadSenseKit
 /// chỉ bật `CLBackgroundActivitySession` khi người dùng chủ động mở chế độ chạy độc lập.
 @MainActor
 final class WatchSessionReceiver: NSObject, ObservableObject {
+    static let staleThresholdSeconds: TimeInterval = 10.0
+
     @Published var latestPayload: WatchPayload?
     @Published var lastReceivedAt: Date?
     @Published var standaloneLocationActive: Bool = false
@@ -26,10 +28,19 @@ final class WatchSessionReceiver: NSObject, ObservableObject {
         bridge.activate()
     }
 
+    func isStale(now: Date = Date()) -> Bool {
+        guard let lastReceivedAt else { return false }
+        return now.timeIntervalSince(lastReceivedAt) > Self.staleThresholdSeconds
+    }
+
     func handleIncoming(_ payload: WatchPayload) {
         latestPayload = payload
         lastReceivedAt = Date()
-        hapticController.triggerIfAllowed(level: payload.lvl, locationSessionActive: standaloneLocationActive)
+        _ = hapticController.triggerIfAllowed(
+            level: payload.lvl,
+            nextKind: payload.nxt?.k,
+            locationSessionActive: standaloneLocationActive
+        )
     }
 
     func setStandaloneLocationMode(_ enabled: Bool) {

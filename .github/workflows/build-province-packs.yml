@@ -10,6 +10,14 @@ on:
         description: "Danh sách mã tỉnh cách nhau bởi dấu cách (ví dụ: VN-HN VN-SG VN-DN) hoặc 'all' cho 34 tỉnh"
         required: false
         default: "VN-SG VN-HN VN-DN"
+      publish_release:
+        description: "Xuất bản lên GitHub Release tag packs-latest"
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: write
 
 jobs:
   build-packs:
@@ -31,6 +39,7 @@ jobs:
       - name: Build province packs and catalog.json
         env:
           INPUT_PROVINCES: ${{ github.event.inputs.provinces || 'VN-SG VN-HN VN-DN' }}
+          BASE_URL: https://github.com/${{ github.repository }}/releases/download/packs-latest
         run: |
           if [ "$INPUT_PROVINCES" = "all" ]; then
             ARGS="--all"
@@ -38,10 +47,40 @@ jobs:
             ARGS="--province $INPUT_PROVINCES"
           fi
           python data-pipeline/province-pack/build_province_pack.py --download $ARGS --output-dir data-pipeline/province-pack/out
-          python data-pipeline/province-pack/build_catalog.py --packs-dir data-pipeline/province-pack/out
+          python data-pipeline/province-pack/build_catalog.py \
+            --packs-dir data-pipeline/province-pack/out \
+            --base-url "$BASE_URL"
+
+      - name: Package release zips and SHA256SUMS.txt
+        run: |
+          mkdir -p dist-packs
+          cp data-pipeline/province-pack/out/catalog.json dist-packs/catalog.json
+          (
+            cd data-pipeline/province-pack/out
+            for d in vn-*; do
+              if [ -d "$d" ]; then
+                zip -r "../../../dist-packs/${d}.zip" "$d"
+              fi
+            done
+          )
+          (cd dist-packs && sha256sum catalog.json *.zip > SHA256SUMS.txt)
 
       - name: Upload province packs & catalog artifact
         uses: actions/upload-artifact@v4
         with:
           name: roadsense-province-packs
           path: data-pipeline/province-pack/out
+
+      - name: Publish packs-latest GitHub Release
+        if: ${{ github.event_name == 'schedule' || inputs.publish_release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view packs-latest >/dev/null 2>&1; then
+            gh release upload packs-latest dist-packs/catalog.json dist-packs/*.zip dist-packs/SHA256SUMS.txt --clobber
+          else
+            gh release create packs-latest \
+              dist-packs/catalog.json dist-packs/*.zip dist-packs/SHA256SUMS.txt \
+              --title "RoadSense Vietnam Province Packs (Latest)" \
+              --notes "Gói dữ liệu biển báo & giới hạn tốc độ ngoại tuyến từ OpenStreetMap (ODbL 1.0) kèm catalog.json và SHA256SUMS.txt."
+          fi
